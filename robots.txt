@@ -4,3 +4,5 @@ Disallow: /clients/
 Disallow: /login/
 Disallow: /onboard/
 Disallow: /.netlify/
+
+Sitemap: https://meridian.pixelprimed.com/sitemap.xml
