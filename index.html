@@ -2403,6 +2403,10 @@ body { color: var(--heading); }
 .opp2-step-n { font-size: 12px; letter-spacing: 0.14em; color: #4A7570; }
 .opp2-steps h4 { font-family: var(--serif); font-weight: 400; font-size: 20px; color: var(--heading); margin: 10px 0 8px; }
 .opp2-steps p { font-size: 15px; line-height: 1.65; margin: 0; }
+.opp2-how { grid-column: 1 / -1; }
+.opp2-how-head { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 88px; align-items: end; margin-bottom: 44px; }
+.opp2-how-head .opp2-how-title, .opp2-how-head .opp2-how-sub { max-width: none; margin-bottom: 0; }
+@media (max-width: 900px) { .opp2-how-head { grid-template-columns: 1fr; gap: 16px; margin-bottom: 32px; } }
 @media (max-width: 760px) { .opp2-how { padding-top: 40px; margin-top: 36px; } .opp2-how-title { font-size: 24px; } .opp2-steps { grid-template-columns: 1fr; gap: 24px; } }
 .opp2-close { padding: 40px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
 .pricing-support { max-width: 640px; margin: 48px auto 20px; text-align: center; }
@@ -2850,17 +2854,17 @@ hcUpdate();
             <p class="opp2-text">Outreach, guest messages, reviews and reporting working together in one place.</p>
           </div>
         </div>
-        <div class="opp2-how reveal">
-          <h3 class="opp2-how-title">Connected technology. Clear insights. Continuous growth.</h3>
-          <p class="opp2-how-sub">Meridian brings your guest data, marketing and growth opportunities together, making sophisticated lifecycle marketing more accessible and easier to manage.</p>
-          <ol class="opp2-steps">
-            <li><span class="opp2-step-n">01</span><h4>Connect your business</h4><p>We bring your customer data, booking platforms and marketing channels together to create one connected view of your guests.</p></li>
-            <li><span class="opp2-step-n">02</span><h4>Turn intelligence into action</h4><p>Meridian identifies opportunities across acquisition, retention and loyalty, helping you reach the right guests with the right message at the right time.</p></li>
-            <li><span class="opp2-step-n">03</span><h4>Grow with confidence</h4><p>See what's working, understand where to focus next and benefit from ongoing optimisation, supported by the Pixel Primed team.</p></li>
-          </ol>
-          <a class="btn-primary" href="#ai-intelligence">See how it works</a>
-        </div>
     </div>
+        <div class="opp2-how reveal">
+        <div class="opp2-how-head"><h3 class="opp2-how-title">Connected technology. Clear insights. Continuous growth.</h3>
+        <p class="opp2-how-sub">Meridian brings your guest data, marketing and growth opportunities together, making sophisticated lifecycle marketing more accessible and easier to manage.</p></div>
+        <ol class="opp2-steps">
+          <li><span class="opp2-step-n">01</span><h4>Connect your business</h4><p>We bring your customer data, booking platforms and marketing channels together to create one connected view of your guests.</p></li>
+          <li><span class="opp2-step-n">02</span><h4>Turn intelligence into action</h4><p>Meridian identifies opportunities across acquisition, retention and loyalty, helping you reach the right guests with the right message at the right time.</p></li>
+          <li><span class="opp2-step-n">03</span><h4>Grow with confidence</h4><p>See what's working, understand where to focus next and benefit from ongoing optimisation, supported by the Pixel Primed team.</p></li>
+        </ol>
+        <a class="btn-primary" href="#ai-intelligence">See how it works</a>
+      </div>
   </div>
 </section>
 
