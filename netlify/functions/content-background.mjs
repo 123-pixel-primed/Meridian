@@ -23,7 +23,9 @@ export default async (req) => {
     const about = { business: A.business_name, type: A.business_type, city: A.city, description: A.different || A.description, offers: P.offers, signature: P.heroOffer, goals: P.goals, voice: P.voice, audience: P.audience,
       imagery: P.imagery && { style: P.imagery.style, look: P.imagery.look }, blueprint: bp && bp.current ? { opportunities: (bp.current.opportunities || []).slice(0, 4) } : null,
       season: new Date().toLocaleDateString('en-AU', { month: 'long' }) + ' in ' + (A.country || 'Australia') };
-    let brief = null; try { brief = await guideBrief(cid); } catch (e) {}
+    // While the strategy is being read in the background, use the last brief; the posts are written again once the new one is ready.
+    const reading = rec.guideReading && Date.now() - new Date(rec.guideReading).getTime() < 10 * 60000;
+    let brief = null; try { brief = reading ? ((rec.guideBrief || {}).text || null) : await guideBrief(cid); } catch (e) {}
     const campaigns = await upcomingCampaigns(cid).catch(() => []);
 
     // Photos: never used on the grid first. Photos already in this week's other posts are left out.

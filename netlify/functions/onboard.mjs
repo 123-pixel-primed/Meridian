@@ -8,7 +8,8 @@ import { buildProfile } from '../lib/profile.mjs';
 import { ghl, assignee } from '../lib/ghl.mjs';
 import { readSession, canSee, unauthorised, makeCookie } from '../lib/session.mjs';
 import { listLocations, savePit, appStatus } from '../lib/ghl-access.mjs';
-import { readLink } from '../lib/guide.mjs';
+import { readLink, startGuide } from '../lib/guide.mjs';
+import { internalKey } from '../lib/internal.mjs';
 
 const FILE_FIELDS = ['logo', 'style_guide', 'content_strategy'];
 // Brand photos: as many as a client wants, named brand_image_1, brand_image_2 and so on.
@@ -157,6 +158,7 @@ export default async (req) => {
     // A new guide means the writing brief is rebuilt before the next posts are written.
     if (GUIDE_FIELDS.indexOf(file) >= 0) rec.guideAt = new Date().toISOString();
     await clients.setJSON(id, rec);
+    if (GUIDE_FIELDS.indexOf(file) >= 0) await startGuide(url.origin, id, internalKey()).catch(() => {});
     return Response.json({ ok: true });
   }
 
@@ -175,6 +177,7 @@ export default async (req) => {
     rec.profile = buildProfile(rec.answers);
     rec.updatedAt = new Date().toISOString();
     await clients.setJSON(id, rec);
+    await startGuide(url.origin, id, internalKey()).catch(() => {});
     return Response.json({ ok: true, id });
   }
 

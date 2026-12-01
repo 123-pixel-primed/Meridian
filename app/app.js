@@ -836,7 +836,13 @@
       '<input type="file" id="c-file" accept=".csv,.xlsx,.xls" hidden></div>' +
       '<p class="meta" style="margin-top:12px">Spreadsheets need a header row with at least Campaign and Start date. End date, Offer, Channels and Notes are picked up too.' +
       (sh && sh.link ? ' Linked sheet: synced ' + new Date(sh.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + (sh.error ? '. ' + esc(sh.error) : ', ' + (sh.count || 0) + ' campaign' + (sh.count === 1 ? '' : 's')) + '. <a href="#" data-x="csync">Sync now</a>' : '') + '</p><div id="c-form"></div>';
-    return head('Campaigns', 'Your campaign calendar. Your weekly posts, emails and journeys are planned around it.') +
+    var G = C.guide || {}, gline = '';
+    if (G.state === 'reading') {
+      gline = '<p class="meta" style="margin:-6px 0 18px">Reading your strategy and plan for dated campaigns. They appear here in a minute or two.</p>';
+      setTimeout(function () { if (location.hash === '#campaigns') { LAZY.campaignsLive = false; lazy('campaignsLive', '/.netlify/functions/campaigns', 'campaigns', true); } }, 30000);
+    } else if (G.state === 'ready') gline = '<p class="meta" style="margin:-6px 0 18px">' + (G.campaigns ? G.campaigns + ' campaign' + (G.campaigns === 1 ? '' : 's') + ' taken from your ' : 'No dated campaigns were found in your ') + (G.from || []).map(function (x) { return esc(x.toLowerCase()); }).join(' and ') + (G.from && G.from.length ? '' : 'documents') + ', read ' + new Date(G.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' }) + '.' + (G.unread && G.unread.length ? ' Could not read: ' + G.unread.map(esc).join(', ') + '.' : '') + '</p>';
+    else if (G.state === 'failed') gline = '<p class="meta" style="margin:-6px 0 18px">Your strategy could not be read just now. It is tried again automatically.' + (D.me && D.me.admin ? ' (Staff note: ' + esc(G.error || '') + ')' : '') + '</p>';
+    return head('Campaigns', 'Your campaign calendar. Your weekly posts, emails and journeys are planned around it.') + gline +
       panel('Add your campaigns', live ? 'Add them here, upload a spreadsheet or link the Google Sheet you already use' : 'In your own dashboard you add campaigns here, upload a spreadsheet or link a Google Sheet', tools) + '<div style="height:20px"></div>' +
       panel(m0.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }), 'Campaign days are shaded', '<div class="actions" style="margin:-8px 0 12px"><button class="btn ghost" data-x="cmonth" data-d="-1">Previous month</button><button class="btn ghost" data-x="cmonth" data-d="1">Next month</button></div>' +
         calGrid(start, weeks, campaignItems(C.campaigns), m0.getMonth())) + '<div style="height:20px"></div>' +
@@ -924,7 +930,11 @@
   function strategyLine() {
     var L = D.livePosts; if (!L || !cidParam()) return '';
     var bits = [];
-    if (L.usedStrategy) bits.push('Following your content strategy');
+    if (L.guide && L.guide.state === 'reading') {
+      setTimeout(function () { if (location.hash === '#content') fetch('/.netlify/functions/social' + clientQS(), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (P) { D.livePosts = P; render(); }).catch(function () {}); }, 30000);
+      bits.push('Reading your strategy now. This week\u2019s posts are written again to follow it in a few minutes');
+    } else if (L.guide && L.guide.state === 'failed') bits.push('your strategy could not be read just now and is tried again automatically' + (D.me && D.me.admin ? ' (Staff note: ' + esc(L.guide.error || '') + ')' : ''));
+    else if (L.usedStrategy) bits.push('Following your content strategy');
     else if (!L.hasGuide) bits.push('Upload your content strategy in <a href="/onboard/?edit=1">Business details</a> and your posts will follow it');
     if (L.campaigns && L.campaigns.length) bits.push('planned around ' + L.campaigns.map(esc).join(', '));
     if (L.photoCount === 0) bits.push('upload brand photos in <a href="/onboard/?edit=1">Business details</a> so posts use your own images');

@@ -8,6 +8,7 @@ import { tokenFor } from '../lib/ghl-access.mjs';
 import { ghl } from '../lib/ghl.mjs';
 import { mediaUrl } from '../lib/media-sign.mjs';
 import { brandImages, markUsed } from '../lib/photos.mjs';
+import { startGuide, guideStatus } from '../lib/guide.mjs';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 function weekKey(d = new Date()) { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); }
@@ -72,23 +73,23 @@ export default async (req) => {
     const changedAt = [rec.updatedAt, rec.guideAt].filter(Boolean).sort().pop() || '';
     // Posts written before formats and photo choices existed are written again once, keeping any already scheduled.
     const oldStyle = wk && wk.status === 'ready' && (wk.posts || []).some(p => !p.format && !(wk.scheduled || {})[p.id]) && !wk.upgraded;
-    // A strategy that has not been read with the current reader is read again, which also fills the Campaigns calendar from it.
-    const guideSet = !!((rec.files || []).find(f => f === 'style_guide' || f === 'content_strategy') || (rec.answers || {}).content_strategy_url || (rec.answers || {}).style_guide_url);
-    const reread = guideSet && (!rec.guideBrief || rec.guideBrief.v !== 2) && wk && wk.autoFor !== 'reread';
-    const newer = wk && wk.status === 'ready' && ((changedAt > (wk.at || '') && wk.autoFor !== changedAt) || oldStyle || reread);
+    // Their strategy is read in the background when new or changed; posts written before it was read are written again once it is.
+    const R = await startGuide(url.origin, cid, internalKey()) || rec, gb = R.guideBrief || {};
+    const briefNewer = wk && wk.status === 'ready' && gb.v === 2 && gb.text && gb.at > (wk.at || '') && wk.autoFor !== 'brief:' + gb.at;
+    const newer = wk && wk.status === 'ready' && ((changedAt > (wk.at || '') && wk.autoFor !== changedAt && !(R.guideReading)) || oldStyle || briefNewer);
     const rewrite = (url.searchParams.get('rewrite') || newer) && wk && wk.status === 'ready';
     const stuck = wk && wk.status === 'writing' && Date.now() - new Date(wk.at || 0).getTime() > 10 * 60000;
     if ((!wk || stuck || (wk.status === 'failed' && url.searchParams.get('retry')) || rewrite) && process.env.ANTHROPIC_API_KEY) {
       // A rewrite keeps the posts already scheduled and writes fresh ones for the rest of the week.
       const sched = (wk && wk.scheduled) || {}, keep = rewrite ? wk.posts.filter(p => sched[p.id]) : [];
       wk = { status: 'writing', at: new Date().toISOString(), posts: rewrite ? wk.posts : undefined, scheduled: sched };
-      if (newer) { wk.autoFor = reread ? 'reread' : changedAt; wk.upgraded = true; }
+      if (newer) { wk.autoFor = briefNewer ? 'brief:' + gb.at : changedAt; wk.upgraded = true; }
       await store.setJSON(key, wk);
       await fetch(url.origin + '/.netlify/functions/content-background', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: internalKey(), client: cid, week, keep, scheduled: sched, round: rewrite ? Date.now().toString(36) : '' }) }).catch(() => {});
     }
     const posts = ((wk && wk.posts) || []).map((p, i) => { const ph = photosOf(p, i).map(f => mediaUrl(url.origin, cid, f)); return Object.assign({}, p, { img: ph[0] || null, imgs: ph }); });
     if (posts.some(p => p.rewriting)) { const w = posts.find(p => p.rewriting); if (Date.now() - new Date(w.rewritingAt || 0).getTime() > 5 * 60000) w.rewriting = false; }
-    return Response.json({ status: (wk && wk.status) || 'none', photosLeft: wk && wk.photosLeft != null ? wk.photosLeft : null, photoCount: images.length, usedStrategy: !!(wk && wk.usedStrategy), campaigns: (wk && wk.campaigns) || [], hasGuide: !!((rec.files || []).find(f => f === 'style_guide' || f === 'content_strategy') || (rec.answers || {}).content_strategy_url || (rec.answers || {}).style_guide_url), guideUnread: (rec.guideBrief && rec.guideBrief.unread) || [], error: sess.admin && wk && wk.error || undefined, accountsError: sess.admin ? accountsError || undefined : undefined, week, posts, scheduled: (wk && wk.scheduled) || {}, accounts }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ status: (wk && wk.status) || 'none', photosLeft: wk && wk.photosLeft != null ? wk.photosLeft : null, photoCount: images.length, usedStrategy: !!(wk && wk.usedStrategy), campaigns: (wk && wk.campaigns) || [], hasGuide: !!((rec.files || []).find(f => f === 'style_guide' || f === 'content_strategy') || (rec.answers || {}).content_strategy_url || (rec.answers || {}).style_guide_url), guideUnread: (rec.guideBrief && rec.guideBrief.unread) || [], guide: guideStatus(R), error: sess.admin && wk && wk.error || undefined, accountsError: sess.admin ? accountsError || undefined : undefined, week, posts, scheduled: (wk && wk.scheduled) || {}, accounts }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   if (req.method === 'POST') {

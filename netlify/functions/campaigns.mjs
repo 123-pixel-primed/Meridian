@@ -6,6 +6,8 @@
 // DELETE ?client=id&id=campaignId        remove one
 import { getStore } from '@netlify/blobs';
 import { readSession, canSee, unauthorised } from '../lib/session.mjs';
+import { internalKey } from '../lib/internal.mjs';
+import { startGuide, guideStatus } from '../lib/guide.mjs';
 
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11 };
 const iso = (y, m, d) => { const x = new Date(Date.UTC(y, m, d)); return isNaN(x) || x.getUTCDate() !== d ? null : x.toISOString().slice(0, 10); };
@@ -104,7 +106,9 @@ export default async (req) => {
       } catch (e) { list.sheet = { link, at: new Date().toISOString(), error: 'The sheet could not be reached just now.' }; }
       await store.setJSON(cid, list);
     }
-    return Response.json(list, { headers: { 'Cache-Control': 'no-store' } });
+    const R = rec ? (await startGuide(url.origin, cid, internalKey()) || rec) : null;
+    list = (await store.get(cid, { type: 'json' })) || list;
+    return Response.json(Object.assign({}, list, { guide: R ? guideStatus(R) : { state: 'none' } }), { headers: { 'Cache-Control': 'no-store' } });
   }
 
   if (req.method === 'POST') {
