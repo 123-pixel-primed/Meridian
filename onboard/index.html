@@ -389,6 +389,18 @@
   if (bt) bt.addEventListener('change', function () { var t = bt.value.toLowerCase(), k = /retreat/.test(t) ? 'retreat' : /skin|aesthetic|clinic/.test(t) ? 'clinic' : /product/.test(t) ? 'product' : 'other'; document.getElementById('ideal_guest').placeholder = IDEAL[k]; });
   var bi = document.getElementById('brand_images');
   if (bi) bi.addEventListener('change', function () { document.getElementById('photo-count').textContent = bi.files.length ? bi.files.length + ' photo' + (bi.files.length === 1 ? '' : 's') + ' chosen' : ''; });
+  // Strategy and style guide links are checked as soon as they are entered.
+  ['content_strategy_url', 'style_guide_url'].forEach(function (k) {
+    var el = document.getElementById(k); if (!el) return;
+    var note = document.createElement('span'); note.className = 'hint'; note.style.marginTop = '6px'; el.parentNode.appendChild(note);
+    el.addEventListener('change', function () {
+      var v = el.value.trim(); if (!v) { note.textContent = ''; return; }
+      note.textContent = 'Checking the link';
+      fetch('/.netlify/functions/onboard?checklink=' + encodeURIComponent(v), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { ok: null }; })
+        .then(function (j) { note.textContent = j.ok ? 'Read it. About ' + j.words.toLocaleString('en-AU') + ' words.' : j.ok === false ? j.reason : 'This link is checked once you have signed in.'; })
+        .catch(function () { note.textContent = ''; });
+    });
+  });
   if (qs.get('edit')) {
     document.querySelector('#intro h1').textContent = 'Update your business details';
     document.querySelector('#intro .lead').textContent = 'Change anything below, then save. Your voice, imagery, colours and drafts update straight away. Leave a file empty to keep the one you sent before.';
@@ -398,6 +410,7 @@
       return fetch('/.netlify/functions/onboard?id=' + encodeURIComponent(cid), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); });
     }).then(function (C) {
       EDIT = C.id; var A = C.answers || {};
+      setTimeout(function () { ['content_strategy_url', 'style_guide_url'].forEach(function (k) { var el = document.getElementById(k); if (el && el.value) el.dispatchEvent(new Event('change')); }); }, 300);
       (C.files || []).forEach(function (f) { var m = /^brand_image_(\d+)$/.exec(f); if (m) PHOTO_N = Math.max(PHOTO_N, +m[1]); });
       ['style_guide', 'content_strategy'].forEach(function (f) { if ((C.files || []).indexOf(f) >= 0) document.getElementById(f + '-sent').textContent = 'Already sent. Choose a file only to replace it.'; });
       if (PHOTO_N) document.getElementById('photo-count').textContent = PHOTO_N + ' photo' + (PHOTO_N === 1 ? '' : 's') + ' already sent. Any you choose now are added to them.';

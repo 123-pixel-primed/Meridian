@@ -8,6 +8,7 @@ import { buildProfile } from '../lib/profile.mjs';
 import { ghl, assignee } from '../lib/ghl.mjs';
 import { readSession, canSee, unauthorised, makeCookie } from '../lib/session.mjs';
 import { listLocations, savePit, appStatus } from '../lib/ghl-access.mjs';
+import { readLink } from '../lib/guide.mjs';
 
 const FILE_FIELDS = ['logo', 'style_guide', 'content_strategy'];
 // Brand photos: as many as a client wants, named brand_image_1, brand_image_2 and so on.
@@ -69,6 +70,13 @@ export default async (req) => {
   const id = url.searchParams.get('id'), file = url.searchParams.get('file');
   const clients = getStore({ name: 'clients', consistency: 'strong' });
   const files = getStore({ name: 'client-files', consistency: 'strong' });
+
+  // Checks a strategy or style guide link can be read, so the form can say so straight away.
+  if (req.method === 'GET' && url.searchParams.get('checklink')) {
+    if (!readSession(req)) return unauthorised();
+    const r = await readLink(url.searchParams.get('checklink'));
+    return Response.json(r.text ? { ok: true, words: r.text.split(/\s+/).length } : { ok: false, reason: r.reason }, { headers: { 'Cache-Control': 'no-store' } });
+  }
 
   // Staff: the agency's sub-accounts, to link a client to their own account.
   if (req.method === 'GET' && url.searchParams.get('locations')) {

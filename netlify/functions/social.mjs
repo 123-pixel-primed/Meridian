@@ -72,14 +72,17 @@ export default async (req) => {
     const changedAt = [rec.updatedAt, rec.guideAt].filter(Boolean).sort().pop() || '';
     // Posts written before formats and photo choices existed are written again once, keeping any already scheduled.
     const oldStyle = wk && wk.status === 'ready' && (wk.posts || []).some(p => !p.format && !(wk.scheduled || {})[p.id]) && !wk.upgraded;
-    const newer = wk && wk.status === 'ready' && ((changedAt > (wk.at || '') && wk.autoFor !== changedAt) || oldStyle);
+    // A strategy that has not been read with the current reader is read again, which also fills the Campaigns calendar from it.
+    const guideSet = !!((rec.files || []).find(f => f === 'style_guide' || f === 'content_strategy') || (rec.answers || {}).content_strategy_url || (rec.answers || {}).style_guide_url);
+    const reread = guideSet && (!rec.guideBrief || rec.guideBrief.v !== 2) && wk && wk.autoFor !== 'reread';
+    const newer = wk && wk.status === 'ready' && ((changedAt > (wk.at || '') && wk.autoFor !== changedAt) || oldStyle || reread);
     const rewrite = (url.searchParams.get('rewrite') || newer) && wk && wk.status === 'ready';
     const stuck = wk && wk.status === 'writing' && Date.now() - new Date(wk.at || 0).getTime() > 10 * 60000;
     if ((!wk || stuck || (wk.status === 'failed' && url.searchParams.get('retry')) || rewrite) && process.env.ANTHROPIC_API_KEY) {
       // A rewrite keeps the posts already scheduled and writes fresh ones for the rest of the week.
       const sched = (wk && wk.scheduled) || {}, keep = rewrite ? wk.posts.filter(p => sched[p.id]) : [];
       wk = { status: 'writing', at: new Date().toISOString(), posts: rewrite ? wk.posts : undefined, scheduled: sched };
-      if (newer) { wk.autoFor = changedAt; wk.upgraded = true; }
+      if (newer) { wk.autoFor = reread ? 'reread' : changedAt; wk.upgraded = true; }
       await store.setJSON(key, wk);
       await fetch(url.origin + '/.netlify/functions/content-background', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: internalKey(), client: cid, week, keep, scheduled: sched, round: rewrite ? Date.now().toString(36) : '' }) }).catch(() => {});
     }

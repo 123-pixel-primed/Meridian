@@ -93,7 +93,35 @@
     }).join('') + '</div>';
   }
 
+  // On a real client's dashboard, panels that only have sample figures show an empty state until their own data is connected.
+  function realClient() { return document.body.classList.contains('real-client'); }
+  var no = function () { return false; };
+  var LIVE_ONLY = {
+    'Where revenue came from': function () { return !!D.live; }, 'Bookings each week': function () { return !!D.live; },
+    'What Meridian did for you': no, 'Your setup': no, 'Everything running': no, 'Weekly insight': no, 'Return on Meridian': no, 'This week\u2019s recommendation': no,
+    'Bookings by day': no, 'Today': no, 'Gift vouchers': no, 'Memberships': no, 'Busiest time': no, 'Bathing sessions': no,
+    'From first message to first visit': no, 'Where new guests came from': no, 'Ready to book this week': no, 'Messages to new guests': no, 'Instagram follow-backs': no, 'Going out next week': no, 'Recent first visits': no,
+    'Guests who rebook': no, 'Loyalty': no, 'Google rating': no, 'New reviews each month': no, 'Ratings': no, 'Replies waiting for you': no,
+    'Your welcome email, first draft': no, 'Coming next month': no, 'Articles this month': no,
+    'Spent': no, 'Revenue from ads': no, 'Return': no, 'Cost for each new guest': no, 'New guests from ads': no,
+    'Biggest opportunities now': function () { return !!D.blueprint; }, 'Where you are now': function () { return !!D.blueprint; }, 'What is already working': function () { return !!D.blueprint; },
+    'This week': function () { return !!D.blueprint; }, 'Your next three months': function () { return !!D.blueprint; }, 'How each area scored': function () { return !!D.blueprint; },
+    'What your data is telling you': function () { return !!D.blueprint; },
+    'Score over time': function () { return !!(D.website && D.website.live); }, 'Top fixes this month': function () { return !!(D.website && D.website.live); },
+    'What people searched to find you': function () { return !!(D.searchTerms && D.searchTerms.connected); },
+    'Most visited pages': function () { return !!D.webVisitsLive; }, 'Where visitors came from': function () { return !!D.webVisitsLive; }, 'Who visits': function () { return !!D.webVisitsLive; },
+    'Guest behaviour': no, 'Guest details you own': no, 'Who your new guests are': no, 'Words that get replies': no, 'Which channels work best': no
+  };
+  var LIVE_NOTE = { 'Bookings by day': 'your booking system', 'Today': 'your booking system', 'Gift vouchers': 'your booking system', 'Memberships': 'your booking system', 'Busiest time': 'your booking system', 'Bathing sessions': 'your booking system',
+    'Google rating': 'your Google Business Profile', 'New reviews each month': 'your Google Business Profile', 'Ratings': 'your Google Business Profile', 'Replies waiting for you': 'your Google Business Profile',
+    'Spent': 'your ad accounts', 'Revenue from ads': 'your ad accounts', 'Return': 'your ad accounts', 'Cost for each new guest': 'your ad accounts', 'New guests from ads': 'your ad accounts',
+    'Most visited pages': 'Google Analytics', 'Where visitors came from': 'Google Analytics', 'Who visits': 'Google Analytics', 'Guest behaviour': 'Google Analytics', 'What people searched to find you': 'Google Search Console' };
   function panel(title, sub, body, cls, link) {
+    if (realClient() && LIVE_ONLY.hasOwnProperty(title) && !LIVE_ONLY[title]()) {
+      var src = LIVE_NOTE[title];
+      body = '<p class="meta">' + (/Blueprint|opportunities|already working|next three months|area scored|Where you are now|This week|telling you/.test(title) && !D.blueprint ? 'Fills in when your Growth Blueprint is written.' : src ? 'Fills in once ' + src + ' is connected.' : 'Fills in from your own results as Meridian runs.') + '</p>';
+      sub = ''; link = null;
+    }
     return '<section class="panel ' + (cls || '') + '"><div class="panel-head"><h2>' + esc(title) + '</h2>' + (link ? '<a href="' + link[1] + '">' + esc(link[0]) + '</a>' : '') + '</div>' + (sub ? '<p class="sub">' + esc(sub) + '</p>' : '<div style="height:16px"></div>') + body + '</section>';
   }
   function head(title, sub, right) {
@@ -108,7 +136,7 @@
   var TIER_NAMES = { core: 'Core', growth: 'Growth', scale: 'Scale' };
   var TIER_SCREENS = {
     core: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns'],
-    growth: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'plan', 'guests', 'brand', 'content', 'website', 'partners'],
+    growth: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'plan', 'guests', 'brand', 'content', 'website'],
     scale: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'plan', 'guests', 'brand', 'content', 'website', 'partners', 'ads']
   };
   var UPGRADE = {
@@ -118,7 +146,7 @@
     brand: ['Growth', 'A brand people remember', ['The distinctive assets that make you the first name people think of', 'The needs you answer, matched to the right booking', 'Ideas that turn a first visit into a lasting relationship']],
     content: ['Growth', 'Content written for you every week', ['Social posts, emails and articles in your voice', 'Approve or edit before anything is published', 'Imagery created in your brand style on Scale']],
     website: ['Growth', 'Get found on Google and AI assistants', ['A monthly website score', 'The fixes that bring the most bookings, made for you', 'Track how often AI assistants recommend you']],
-    partners: ['Growth', 'Partner with businesses that share your guests', ['Matched with nearby businesses, never competitors', 'Referral ideas that suit both sides', 'Track partner referrals in your dashboard']],
+    partners: ['Scale', 'Partner with businesses that share your guests', ['Matched with nearby businesses, never competitors', 'Referral ideas that suit both sides', 'Track partner referrals in your dashboard']],
     ads: ['Scale', 'Ads run and refined for you', ['Instagram, Facebook, Google and AI assistant ads', 'Budget moved to whatever brings bookings', 'Every booking traced to the ad that brought it']]
   };
   function tier() { return D.tier || 'core'; }
@@ -144,16 +172,16 @@
           mini(g.rebookRate.actual / g.rebookRate.target, g.rebookRate.actual + '%', 'Guests who rebook', 'Goal is ' + g.rebookRate.target + '%') +
 '</div></div></section>';
 
-    var recItem = has('plan') ? '<li><span class="thumb icon" aria-hidden="true">\u2197</span><div class="grow"><div>' + esc(D.recommendation.t) + '</div><div class="meta">Recommendation, <a href="#plan">see why</a></div></div><button class="btn" data-act="approve">Approve</button></li>' : '';
+    var recItem = has('plan') && !realClient() ? '<li><span class="thumb icon" aria-hidden="true">\u2197</span><div class="grow"><div>' + esc(D.recommendation.t) + '</div><div class="meta">Recommendation, <a href="#plan">see why</a></div></div><button class="btn" data-act="approve">Approve</button></li>' : '';
     var msgItems = (D.inbox || []).filter(function (m) { return m.status === 'Needs a reply'; }).map(function (m) {
       return '<li><span class="thumb icon" aria-hidden="true">\u2709</span><div class="grow"><div>Reply to ' + esc(m.name) + '</div><div class="meta">' + esc(m.channel) + ', reply drafted</div></div><a class="btn" href="#messages" style="text-decoration:none">Open</a></li>';
     }).join('');
     recItem = recItem + msgItems;
-    var side = panel('Waiting for you', 'Drafted for you to approve', '<ul class="list">' + recItem + D.approvals.filter(function (a) { return has('content') || a.type === 'Review reply'; }).map(function (a) {
+    var side = panel('Waiting for you', 'Drafted for you to approve', '<ul class="list">' + recItem + (realClient() ? [] : D.approvals).filter(function (a) { return has('content') || a.type === 'Review reply'; }).map(function (a) {
       return '<li>' + (a.img ? '<img class="thumb" src="' + a.img + '" alt="">' : '<span class="thumb icon" aria-hidden="true">\u2605</span>') + '<div class="grow"><div>' + esc(a.title) + '</div><div class="meta">' + esc(a.type) + ', ' + esc(a.when) + '</div></div><button class="btn" data-act="approve">Approve</button></li>';
     }).join('') + '</ul>', '', has('content') ? ['See all', '#content'] : null);
 
-    var stats = '<div class="stats-row">' + D.stats.filter(function (s) { return !s.needs || has(s.needs); }).slice(0, 4).map(function (s) {
+    var stats = '<div class="stats-row">' + D.stats.filter(function (s) { return (!s.needs || has(s.needs)) && (!realClient() || s.live); }).slice(0, 4).map(function (s) {
       return '<section class="panel stat"><span class="n">' + s.n + '</span><span class="l">' + esc(s.l) + '</span><span class="delta">' + esc(s.d) + '</span></section>';
     }).join('') + '</div>';
 
@@ -297,7 +325,7 @@
   V.guests = function () {
     var n = D.newGuests, o = D.outreach;
     return head('New guests', 'People reached for the first time, the messages that reach them and who is ready to book.') + audiencePanel() +
-      '<div class="stats-row">' + o.stats.map(function (x) { return '<section class="panel stat"><span class="n">' + x.n + '</span><span class="l">' + esc(x.l) + '</span><span class="delta">' + esc(x.d) + '</span></section>'; }).join('') + '</div><div style="height:20px"></div>' +
+      '<div class="stats-row">' + (realClient() ? [] : o.stats).map(function (x) { return '<section class="panel stat"><span class="n">' + x.n + '</span><span class="l">' + esc(x.l) + '</span><span class="delta">' + esc(x.d) + '</span></section>'; }).join('') + '</div><div style="height:20px"></div>' +
       '<div class="grid g2">' +
         panel('From first message to first visit', D.period, funnel(n.funnel)) +
         panel('Where new guests came from', D.period, bars(n.bySource)) +
@@ -398,6 +426,7 @@
   }
   function journeysPanel() {
     if (D.liveJourneys) return liveJourneysPanel();
+    if (realClient()) return '';
     var J = D.journeyEmails || [];
     if (!J.length) return '';
     var tabs = J.map(function (j, k) { return '<button class="tab" role="tab" aria-selected="' + (k === 0) + '" data-journey="' + k + '">' + esc(j.name) + '<span>' + j.emails.length + '</span></button>'; }).join('');
@@ -558,6 +587,8 @@
 
   V.website = function () {
     var w = D.website;
+    if (realClient() && !(w && w.live)) return head('Website', 'How easily guests and AI assistants can find and book you. Checked monthly.') +
+      panel('Your website score', '', '<p class="meta">Your score and the fixes that matter most appear here after your first website check, which runs with your Growth Blueprint.</p>') + '<div style="height:20px"></div>' + speedBlock() + searchBlock() + visitsBlock();
     return head('Website', 'How easily guests and AI assistants can find and book you. Checked monthly.') +
       '<section class="panel"><div class="hero"><div class="ring-big">' + ring(w.score / 100, 236, 3, TEAL, 'Website score ' + w.score) + '<div class="in"><span class="val">' + w.score + '</span><span class="of">out of 100</span><span class="pct">' + esc(w.delta || '+6 since last month') + '</span></div></div>' +
       '<div style="width:100%;max-width:560px">' + bars(w.parts, null, false, 100) + '</div></div></section>' +
@@ -616,7 +647,7 @@
   }
   function searchBlock() {
     var G = D.searchTerms;
-    if (!G) return '';
+    if (!G || (realClient() && !G.connected)) return '';
     var n = G.now, b = G.before;
     var ch = function (a, c) { if (!c) return 'Last 4 weeks'; var d = Math.round(100 * (a - c) / c); return (d >= 0 ? '+' : '') + d + '% on the 4 weeks before'; };
     var rows = G.terms.length ? G.terms.map(function (t) {
@@ -633,6 +664,7 @@
   }
   function visitsBlock() {
     var v = D.webVisits;
+    if (realClient() && !D.webVisitsLive) return '<h2 class="sec">Website visits</h2>' + panel('Visits, pages and where people come from', '', '<p class="meta">Fills in once Google Analytics is connected.</p>');
     return '<h2 class="sec">Website visits</h2><div class="stats-row">' + v.stats.map(function (x) { return '<section class="panel stat"><span class="n">' + x.n + '</span><span class="l">' + esc(x.l) + '</span><span class="delta">' + esc(x.d) + '</span></section>'; }).join('') + '</div><div style="height:20px"></div>' +
       '<div class="grid g3">' + panel('Most visited pages', D.period, bars(v.pages)) + panel('Where visitors came from', D.period, bars(v.sources)) +
       panel('Who visits', D.period, '<div class="minis">' + mini(v.mobile / 100, v.mobile + '%', 'On a phone', 'Make booking easy on mobile') + mini(v.local / 100, v.local + '%', v.localLabel || 'Gold Coast based', v.localSub || 'Within 30 minutes of you') + '</div>') + '</div>';
@@ -1019,7 +1051,7 @@
     var r = (location.hash || '#overview').slice(1);
     if (r === 'optimise') r = 'insights';
     if (routes.indexOf(r) < 0) r = 'overview';
-    var waiting = document.body.classList.contains('client-view') && !D.live && ['overview', 'messages', 'bookings', 'returning', 'reviews', 'guests', 'partners', 'ads'].indexOf(r) >= 0;
+    var waiting = realClient() && !D.live && ['overview', 'messages', 'bookings', 'returning', 'reviews', 'guests', 'partners', 'ads'].indexOf(r) >= 0;
     $('#page').innerHTML = !has(r) ? upgradeView(r) : waiting ? emptyView(r) : V[r]();
     document.querySelectorAll('.nav a[href^="#"]').forEach(function (a) {
       var key = a.getAttribute('href').slice(1);

@@ -5,18 +5,24 @@ import { extractText } from './textfile.mjs';
 
 const FIELDS = [['content_strategy', 'Content strategy'], ['style_guide', 'Brand style guide']];
 
-// Reads a public web page as text. Only https links to public sites; pages behind a password cannot be read.
-async function pageText(link) {
+// Reads a public web page as text. Only https links to public sites; pages behind a password or sign-in cannot be read.
+export async function readLink(link) {
   try {
     const u = new URL(link);
-    if (u.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i.test(u.hostname) || /^[\d.]+$/.test(u.hostname)) return null;
+    if (u.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i.test(u.hostname) || /^[\d.]+$/.test(u.hostname)) return { reason: 'Use a link that starts with https://' };
+    if (/(^|\.)claude\.ai$/i.test(u.hostname)) return { reason: 'Claude pages need a sign-in, so Meridian cannot open them. Download it as a file and upload it instead.' };
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(u.toString(), { signal: ctl.signal, headers: { 'User-Agent': 'Meridian strategy reader' } }); clearTimeout(t);
-    if (!r.ok || !/text\/(html|plain)/.test(r.headers.get('content-type') || '')) return null;
+    if (r.status === 401 || r.status === 403) return { reason: 'This page needs a password, so Meridian cannot open it. Upload the saved file instead.' };
+    if (!r.ok) return { reason: 'This page could not be opened (' + r.status + '). Check the link.' };
+    const type = r.headers.get('content-type') || '';
+    if (!/text\/(html|plain)/.test(type)) return { reason: 'This link is not a web page. Upload the file instead.' };
     const html = (await r.text()).slice(0, 3000000);
-    const text = extractText(Buffer.from(html), /html/.test(r.headers.get('content-type')) ? 'text/html' : 'text/plain');
-    return text && text.length > 200 ? text : null;
-  } catch (e) { return null; }
+    if (/type=["']password["']/i.test(html) && html.length < 60000) return { reason: 'This page asks for a password, so Meridian cannot read it. Upload the saved file instead.' };
+    const text = extractText(Buffer.from(html), /html/.test(type) ? 'text/html' : 'text/plain');
+    if (!text || text.length < 200) return { reason: 'There is too little text on this page to read. If it builds its content with code, upload the saved file instead.' };
+    return { text };
+  } catch (e) { return { reason: 'This page could not be reached. Check the link.' }; }
 }
 
 export async function guideBrief(cid) {
@@ -27,7 +33,7 @@ export async function guideBrief(cid) {
   const A = rec.answers || {};
   const links = [['content_strategy_url', 'Content strategy'], ['style_guide_url', 'Brand style guide']].filter(([k]) => /^https:\/\//i.test(String(A[k] || '').trim()));
   if (!have.length && !links.length) return null;
-  if (rec.guideBrief && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
+  if (rec.guideBrief && rec.guideBrief.v === 2 && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
   if (!process.env.ANTHROPIC_API_KEY) return null;
 
   const files = getStore({ name: 'client-files', consistency: 'strong' });
@@ -44,28 +50,39 @@ export async function guideBrief(cid) {
   }
   // Strategies and style guides shared as web page links.
   for (const [k, label] of links) {
-    const text = await pageText(String(A[k]).trim());
+    const text = (await readLink(String(A[k]).trim())).text;
     if (text) { content.push({ type: 'text', text: label + ' (from ' + String(A[k]).trim().slice(0, 200) + '):\n' + text.slice(0, 60000) }); used.push(label); }
     else unread.push(label + ' link');
   }
   if (!content.length) {
     const fresh = await clients.get(cid, { type: 'json' }) || rec;
-    fresh.guideBrief = { at: new Date().toISOString(), text: '', from: [], unread };
+    fresh.guideBrief = { v: 2, at: new Date().toISOString(), text: '', from: [], unread };
     await clients.setJSON(cid, fresh);
     return null;
   }
-  content.push({ type: 'text', text: 'These are documents from ' + ((rec.answers || {}).business_name || 'a wellness business') + '. Turn them into a writing brief that a copywriter will follow every week. ' +
-    'Cover, where the documents say so: who the content is for, the content pillars or themes, the posting rhythm and formats, tone and words to use or avoid, calls to action, hashtags, visual direction and anything the brand must never do. ' +
-    'Keep their own wording for names, pillars and phrases. Leave out anything the documents do not say. Plain text, under 900 words, no preamble.' });
+  content.push({ type: 'text', text: 'These are documents from ' + ((rec.answers || {}).business_name || 'a wellness business') + '. Today is ' + new Date().toISOString().slice(0, 10) + '.\n' +
+    '1. Turn them into a writing brief that a copywriter will follow every week. Cover, where the documents say so: who the content is for, the content pillars or themes, the posting rhythm and formats (single photo, carousel, reel), tone and words to use or avoid, calls to action, hashtags, visual direction and anything the brand must never do. Keep their own wording for names, pillars and phrases. Leave out anything the documents do not say. Under 900 words.\n' +
+    '2. List every dated campaign, launch, event or promotion in their calendar or plan. Use real dates only; where only a month or week is given, use its first day and last day. Leave the list empty if there are none.\n' +
+    'Reply with JSON only: {"brief": "the writing brief as plain text", "campaigns": [{"name": "", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "offer": "", "channels": "", "notes": ""}]}' });
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, messages: [{ role: 'user', content }] })
+    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 6000, messages: [{ role: 'user', content }] })
   });
   const j = await r.json();
   if (!r.ok) throw new Error((j.error && j.error.message) || 'Could not read the strategy');
-  const text = (j.content || []).map(c => c.text || '').join('').trim();
+  const raw = (j.content || []).map(c => c.text || '').join('').trim();
+  let out = {}; try { out = JSON.parse((raw.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) { out = { brief: raw }; }
+  const text = String(out.brief || '').trim();
+  // Campaigns found in their plan go on their Campaigns calendar, replacing any found in an earlier version of it.
+  const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  const found = (out.campaigns || []).filter(c => c && c.name && ok(c.start)).slice(0, 100).map(c => ({ id: Math.random().toString(36).slice(2, 10), source: 'strategy',
+    name: String(c.name).slice(0, 120), start: c.start, end: ok(c.end) && c.end >= c.start ? c.end : c.start, offer: String(c.offer || '').slice(0, 300), channels: String(c.channels || '').slice(0, 120), notes: String(c.notes || '').slice(0, 600) }));
+  const cstore = getStore({ name: 'campaigns', consistency: 'strong' });
+  const list = (await cstore.get(cid, { type: 'json' })) || { campaigns: [] };
+  list.campaigns = (list.campaigns || []).filter(c => c.source !== 'strategy').concat(found).sort((a, b) => a.start.localeCompare(b.start));
+  await cstore.setJSON(cid, list);
   const fresh = await clients.get(cid, { type: 'json' }) || rec;
-  fresh.guideBrief = { at: new Date().toISOString(), text, from: used, unread };
+  fresh.guideBrief = { v: 2, at: new Date().toISOString(), text, from: used, unread, campaigns: found.length };
   await clients.setJSON(cid, fresh);
   return text;
 }

@@ -97,8 +97,8 @@
 
     // Headline stats that are live
     D.stats = D.stats.map(function (s) {
-      if (s.l === 'Bookings') return { n: String(past30.length), l: 'Bookings, last 30 days', d: 'Live from the sandbox' };
-      if (s.l === 'Guests who rebook') return { n: rebook + '%', l: 'Guests who rebook', d: repeat + ' of ' + guests + ' guests' };
+      if (s.l === 'Bookings') return { n: String(past30.length), l: 'Bookings, last 30 days', d: 'Live', live: true };
+      if (s.l === 'Guests who rebook') return { n: rebook + '%', l: 'Guests who rebook', d: repeat + ' of ' + guests + ' guests', live: true };
       return s;
     });
 
@@ -111,6 +111,7 @@
       var W = S.web, n = W.now, b = W.before;
       var ch = function (a, c) { if (!c) return 'First month connected'; var d = Math.round(100 * (a - c) / c); return (d >= 0 ? '+' : '') + d + '% on last month'; };
       var secs = Math.round(n[2]);
+      D.webVisitsLive = true;
       D.webVisits = {
         stats: [
           { n: Math.round(n[0]).toLocaleString('en-AU'), l: 'Visits', d: ch(n[0], b[0]) },
@@ -289,6 +290,8 @@
       if (!me || !me.email) { toLogin(); return; }
       D.me = me;
       var qs = new URLSearchParams(location.search);
+      // Any real client's dashboard, whether the client or our team is looking, shows only their own data: no sample figures.
+      if (qs.get('client') || !me.admin) document.body.classList.add('real-client');
       if (!me.admin) {
         document.body.classList.add('client-view');
         // A client always lands on their own dashboard.
