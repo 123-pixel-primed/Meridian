@@ -85,7 +85,7 @@ export default async (req) => {
     }
     const posts = ((wk && wk.posts) || []).map((p, i) => { const ph = photosOf(p, i).map(f => mediaUrl(url.origin, cid, f)); return Object.assign({}, p, { img: ph[0] || null, imgs: ph }); });
     if (posts.some(p => p.rewriting)) { const w = posts.find(p => p.rewriting); if (Date.now() - new Date(w.rewritingAt || 0).getTime() > 5 * 60000) w.rewriting = false; }
-    return Response.json({ status: (wk && wk.status) || 'none', photosLeft: wk && wk.photosLeft != null ? wk.photosLeft : null, photoCount: images.length, usedStrategy: !!(wk && wk.usedStrategy), campaigns: (wk && wk.campaigns) || [], hasGuide: !!(rec.files || []).find(f => f === 'style_guide' || f === 'content_strategy'), guideUnread: (rec.guideBrief && rec.guideBrief.unread) || [], error: sess.admin && wk && wk.error || undefined, accountsError: sess.admin ? accountsError || undefined : undefined, week, posts, scheduled: (wk && wk.scheduled) || {}, accounts }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ status: (wk && wk.status) || 'none', photosLeft: wk && wk.photosLeft != null ? wk.photosLeft : null, photoCount: images.length, usedStrategy: !!(wk && wk.usedStrategy), campaigns: (wk && wk.campaigns) || [], hasGuide: !!((rec.files || []).find(f => f === 'style_guide' || f === 'content_strategy') || (rec.answers || {}).content_strategy_url || (rec.answers || {}).style_guide_url), guideUnread: (rec.guideBrief && rec.guideBrief.unread) || [], error: sess.admin && wk && wk.error || undefined, accountsError: sess.admin ? accountsError || undefined : undefined, week, posts, scheduled: (wk && wk.scheduled) || {}, accounts }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   if (req.method === 'POST') {

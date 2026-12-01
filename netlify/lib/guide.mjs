@@ -5,12 +5,28 @@ import { extractText } from './textfile.mjs';
 
 const FIELDS = [['content_strategy', 'Content strategy'], ['style_guide', 'Brand style guide']];
 
+// Reads a public web page as text. Only https links to public sites; pages behind a password cannot be read.
+async function pageText(link) {
+  try {
+    const u = new URL(link);
+    if (u.protocol !== 'https:' || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[)/i.test(u.hostname) || /^[\d.]+$/.test(u.hostname)) return null;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(u.toString(), { signal: ctl.signal, headers: { 'User-Agent': 'Meridian strategy reader' } }); clearTimeout(t);
+    if (!r.ok || !/text\/(html|plain)/.test(r.headers.get('content-type') || '')) return null;
+    const html = (await r.text()).slice(0, 3000000);
+    const text = extractText(Buffer.from(html), /html/.test(r.headers.get('content-type')) ? 'text/html' : 'text/plain');
+    return text && text.length > 200 ? text : null;
+  } catch (e) { return null; }
+}
+
 export async function guideBrief(cid) {
   const clients = getStore({ name: 'clients', consistency: 'strong' });
   const rec = await clients.get(cid, { type: 'json' });
   if (!rec) return null;
   const have = FIELDS.filter(([f]) => (rec.files || []).indexOf(f) >= 0);
-  if (!have.length) return null;
+  const A = rec.answers || {};
+  const links = [['content_strategy_url', 'Content strategy'], ['style_guide_url', 'Brand style guide']].filter(([k]) => /^https:\/\//i.test(String(A[k] || '').trim()));
+  if (!have.length && !links.length) return null;
   if (rec.guideBrief && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
   if (!process.env.ANTHROPIC_API_KEY) return null;
 
@@ -25,6 +41,12 @@ export async function guideBrief(cid) {
     else if (type === 'application/pdf') { content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from(r.data).toString('base64') }, title: label }); used.push(label); }
     else if (/^image\/(png|jpeg|webp)$/.test(type)) { content.push({ type: 'image', source: { type: 'base64', media_type: type, data: Buffer.from(r.data).toString('base64') } }); used.push(label); }
     else unread.push(label);
+  }
+  // Strategies and style guides shared as web page links.
+  for (const [k, label] of links) {
+    const text = await pageText(String(A[k]).trim());
+    if (text) { content.push({ type: 'text', text: label + ' (from ' + String(A[k]).trim().slice(0, 200) + '):\n' + text.slice(0, 60000) }); used.push(label); }
+    else unread.push(label + ' link');
   }
   if (!content.length) {
     const fresh = await clients.get(cid, { type: 'json' }) || rec;

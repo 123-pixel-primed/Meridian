@@ -160,7 +160,10 @@ export default async (req) => {
     if (!rec) return Response.json({ error: 'Not found' }, { status: 404 });
     let b = {}; try { b = await req.json(); } catch (e) {}
     const keep = { email: (rec.answers || {}).email, plan: (rec.answers || {}).plan, billing: (rec.answers || {}).billing };
+    const before = [(rec.answers || {}).style_guide_url, (rec.answers || {}).content_strategy_url].join('|');
     rec.answers = Object.assign({}, rec.answers || {}, b, keep);
+    // A new strategy or style guide link means the writing brief is rebuilt.
+    if ([rec.answers.style_guide_url, rec.answers.content_strategy_url].join('|') !== before) rec.guideAt = new Date().toISOString();
     rec.profile = buildProfile(rec.answers);
     rec.updatedAt = new Date().toISOString();
     await clients.setJSON(id, rec);
