@@ -33,7 +33,7 @@ export async function guideBrief(cid) {
   const A = rec.answers || {};
   const links = [['content_strategy_url', 'Content strategy'], ['style_guide_url', 'Brand style guide']].filter(([k]) => /^https:\/\//i.test(String(A[k] || '').trim()));
   if (!have.length && !links.length) return null;
-  if (rec.guideBrief && rec.guideBrief.v === 2 && (rec.guideBrief.campaigns || rec.guideBrief.r3) && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
+  if (rec.guideBrief && rec.guideBrief.v === 2 && (rec.guideBrief.campaigns || rec.guideBrief.r4) && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
   if (!process.env.ANTHROPIC_API_KEY) return null;
 
   const files = getStore({ name: 'client-files', consistency: 'strong' });
@@ -51,12 +51,13 @@ export async function guideBrief(cid) {
   // Strategies and style guides shared as web page links.
   for (const [k, label] of links) {
     const text = (await readLink(String(A[k]).trim())).text;
+    console.log('guide link', cid, label, text ? text.length + ' chars' : 'unreadable');
     if (text) { content.push({ type: 'text', text: label + ' (from ' + String(A[k]).trim().slice(0, 200) + '):\n' + text.slice(0, 60000) }); used.push(label); }
     else unread.push(label + ' link');
   }
   if (!content.length) {
     const fresh = await clients.get(cid, { type: 'json' }) || rec;
-    fresh.guideBrief = { v: 2, r3: true, at: new Date().toISOString(), text: '', from: [], unread };
+    fresh.guideBrief = { v: 2, r4: true, at: new Date().toISOString(), text: '', from: [], unread };
     await clients.setJSON(cid, fresh);
     return null;
   }
@@ -80,6 +81,7 @@ export async function guideBrief(cid) {
       // A cut-off list still gives up the campaigns that came through whole.
       out = { campaigns: (raw.match(/\{[^{}]*"name"[^{}]*\}/g) || []).map(x => { try { return JSON.parse(x); } catch (e2) { return null; } }).filter(Boolean) };
     }
+    console.log('guide campaigns raw', cid, raw.length, raw.slice(0, 300).replace(/\s+/g, ' '));
     const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
     const found = (out.campaigns || []).filter(c => c && c.name && ok(c.start)).slice(0, 150).map(c => ({ id: Math.random().toString(36).slice(2, 10), source: 'strategy',
       name: String(c.name).slice(0, 120), start: c.start, end: ok(c.end) && c.end >= c.start ? c.end : c.start, offer: String(c.offer || '').slice(0, 300), channels: String(c.channels || '').slice(0, 120), notes: String(c.notes || '').slice(0, 600) }));
@@ -89,7 +91,7 @@ export async function guideBrief(cid) {
     list.campaigns = (list.campaigns || []).filter(c => c.source !== 'strategy').concat(found).sort((a, b) => a.start.localeCompare(b.start));
     await cstore.setJSON(cid, list);
     const fresh = await clients.get(cid, { type: 'json' }) || rec;
-    fresh.guideBrief = { v: 2, r3: true, at: new Date().toISOString(), text, from: used, unread, campaigns: found.length };
+    fresh.guideBrief = { v: 2, r4: true, at: new Date().toISOString(), text, from: used, unread, campaigns: found.length };
     delete fresh.guideReading;
     await clients.setJSON(cid, fresh);
     return text;
@@ -109,7 +111,7 @@ export function guideDue(rec) {
   if (!set) return false;
   const reading = rec.guideReading && Date.now() - new Date(rec.guideReading).getTime() < 10 * 60000;
   const failedRecently = gb && gb.errorAt && Date.now() - new Date(gb.errorAt).getTime() < 30 * 60000 && (!rec.guideAt || gb.errorAt > rec.guideAt);
-  return !reading && !failedRecently && (!gb || gb.v !== 2 || !gb.at || (rec.guideAt && gb.at < rec.guideAt) || (!gb.campaigns && !gb.r3));
+  return !reading && !failedRecently && (!gb || gb.v !== 2 || !gb.at || (rec.guideAt && gb.at < rec.guideAt) || (!gb.campaigns && !gb.r4));
 }
 // What the dashboard shows about it.
 export function guideStatus(rec) {

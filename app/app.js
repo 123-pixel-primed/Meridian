@@ -1321,9 +1321,23 @@
   var bell = $('#bell');
   if (bell) {
     var notes = $('#notes');
+    // On a real client's dashboard, notifications come from their own account only.
+    function liveNotes() {
+      var out = [], today = ymd(new Date()), week = ymd(new Date(Date.now() + 7 * 86400000));
+      var P = D.livePosts, waiting = P && P.status === 'ready' ? (P.posts || []).filter(function (p) { return !(P.scheduled || {})[p.id]; }).length : 0;
+      if (waiting) out.push({ t: waiting + ' post' + (waiting === 1 ? '' : 's') + ' to approve', d: 'This week\u2019s posts are ready for you', when: 'This week', go: 'content' });
+      var msgs = (D.inbox || []).filter(function (m) { return m.live && m.status === 'Needs a reply'; }).length;
+      if (msgs) out.push({ t: msgs + ' message' + (msgs === 1 ? '' : 's') + ' waiting for a reply', d: 'In your inbox', when: 'Now', go: 'messages' });
+      ((D.campaignsLive || {}).campaigns || []).filter(function (c) { return c.start >= today && c.start <= week; }).forEach(function (c) { out.push({ t: c.name + ' starts soon', d: 'Starts ' + niceDate(c.start, true), when: 'Campaign', go: 'campaigns' }); });
+      if (D.blueprint && D.blueprint.at && Date.now() - new Date(D.blueprint.at).getTime() < 7 * 86400000) out.push({ t: 'Your Growth Blueprint is ready', d: 'Scores, opportunities and your next three months', when: new Date(D.blueprint.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }), go: 'audit' });
+      var V = D.visLive && D.visLive.latest;
+      if (V && Date.now() - new Date(V.at).getTime() < 7 * 86400000) out.push({ t: 'AI visibility check done', d: 'Recommended in ' + V.named + ' of ' + V.total + ' guest questions', when: new Date(V.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }), go: 'content' });
+      return out;
+    }
     function drawNotes() {
-      var list = (D.notifications || []).filter(okNeeds);
-      $('#bell-n').textContent = list.length;
+      var list = realClient() ? liveNotes() : (D.notifications || []).filter(okNeeds);
+      $('#bell-n').textContent = list.length || '';
+      if (!list.length) { notes.innerHTML = '<div class="notes-head"><b>Notifications</b></div><p class="meta" style="padding:14px 16px">Nothing new right now.</p>'; return; }
       notes.innerHTML = '<div class="notes-head"><b>Notifications</b><button data-clear>Mark all read</button></div><ul>' + list.map(function (n) {
         return '<li><a href="#' + n.go + '"><div class="nt">' + esc(n.t) + '</div><div class="meta">' + esc(n.d) + '</div><div class="nw">' + esc(n.when) + '</div></a></li>';
       }).join('') + '</ul>';
