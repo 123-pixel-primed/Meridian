@@ -3,7 +3,23 @@
 // PDFs return null: they are passed to the writer as a document instead.
 import { inflateRawSync } from 'node:zlib';
 
+// Calendars and timelines are sometimes held as data inside a page's scripts. Their text is kept when it mentions dates.
+function scriptData(s) {
+  const out = [];
+  String(s).replace(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi, (m, body) => {
+    if (/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d{4}-\d{2}-\d{2}|\bweek\s*\d|\bmonth\s*\d|\bphase\s*\d/i.test(body) && body.length < 200000) {
+      const strings = (body.match(/(["'`])((?:\\.|(?!\1)[^\\\n]){3,400})\1/g) || []).map(x => x.slice(1, -1).replace(/\\n/g, ' ').replace(/<[^>]+>/g, ' ').trim()).filter(x => /[a-z]{3}/i.test(x) && !/^(function|return|var |const |let |http|#|\.|[\w-]+\(|[\w.-]+\.(js|css|png|jpg|svg))/.test(x));
+      if (strings.length) out.push(strings.join(' | '));
+    }
+    return '';
+  });
+  return out.join('\n').slice(0, 40000);
+}
 function stripHtml(s) {
+  const data = scriptData(s);
+  return stripTags(s) + (data ? '\n\nData held in the page:\n' + data : '');
+}
+function stripTags(s) {
   return String(s)
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')

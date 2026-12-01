@@ -33,7 +33,7 @@ export async function guideBrief(cid) {
   const A = rec.answers || {};
   const links = [['content_strategy_url', 'Content strategy'], ['style_guide_url', 'Brand style guide']].filter(([k]) => /^https:\/\//i.test(String(A[k] || '').trim()));
   if (!have.length && !links.length) return null;
-  if (rec.guideBrief && rec.guideBrief.v === 2 && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
+  if (rec.guideBrief && rec.guideBrief.v === 2 && (rec.guideBrief.campaigns || rec.guideBrief.r3) && (!rec.guideAt || rec.guideBrief.at >= rec.guideAt)) return rec.guideBrief.text || null;
   if (!process.env.ANTHROPIC_API_KEY) return null;
 
   const files = getStore({ name: 'client-files', consistency: 'strong' });
@@ -56,7 +56,7 @@ export async function guideBrief(cid) {
   }
   if (!content.length) {
     const fresh = await clients.get(cid, { type: 'json' }) || rec;
-    fresh.guideBrief = { v: 2, at: new Date().toISOString(), text: '', from: [], unread };
+    fresh.guideBrief = { v: 2, r3: true, at: new Date().toISOString(), text: '', from: [], unread };
     await clients.setJSON(cid, fresh);
     return null;
   }
@@ -74,7 +74,7 @@ export async function guideBrief(cid) {
     // Two separate reads: the writing brief, then the dated campaigns. Kept apart so a long calendar never cuts the brief short.
     const [text, raw] = await Promise.all([
       ask('These are documents from ' + who + '. Turn them into a writing brief that a copywriter will follow every week. Cover, where the documents say so: who the content is for, the content pillars or themes, the posting rhythm and formats (single photo, carousel, reel), tone and words to use or avoid, calls to action, hashtags, visual direction and anything the brand must never do. Keep their own wording for names, pillars and phrases. Leave out anything the documents do not say. Plain text, under 900 words, no preamble.', 2500),
-      ask('These are documents from ' + who + '. Today is ' + today + '. List every dated campaign, launch, event, promotion or content theme with dates in their calendar or plan. Use the dates given; where only a month or week is given, use its first and last day; where no year is given, use the next time that date comes round. Leave out anything with no date at all. Reply with JSON only: {"campaigns": [{"name": "", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "offer": "", "channels": "", "notes": "one line"}]}', 8000)
+      ask('These are documents from ' + who + '. Today is ' + today + '. List every campaign, launch, event, promotion or content theme in their calendar, timeline or plan that has a timing. Use the dates given; where only a month or week is given, use its first and last day; where no year is given, use the next time that date comes round. Where the plan counts in weeks, months or phases (Week 1, Month 2, Phase 1) without dates, start Week 1 or Month 1 on the start date the plan gives, or on the next Monday after today if it gives none, and work out the dates from there; say so in notes. Leave out anything with no timing at all. Reply with JSON only: {"campaigns": [{"name": "", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "offer": "", "channels": "", "notes": "one line"}]}', 8000)
     ]);
     let out = {}; try { out = JSON.parse((raw.match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) {
       // A cut-off list still gives up the campaigns that came through whole.
@@ -89,7 +89,7 @@ export async function guideBrief(cid) {
     list.campaigns = (list.campaigns || []).filter(c => c.source !== 'strategy').concat(found).sort((a, b) => a.start.localeCompare(b.start));
     await cstore.setJSON(cid, list);
     const fresh = await clients.get(cid, { type: 'json' }) || rec;
-    fresh.guideBrief = { v: 2, at: new Date().toISOString(), text, from: used, unread, campaigns: found.length };
+    fresh.guideBrief = { v: 2, r3: true, at: new Date().toISOString(), text, from: used, unread, campaigns: found.length };
     delete fresh.guideReading;
     await clients.setJSON(cid, fresh);
     return text;
@@ -109,7 +109,7 @@ export function guideDue(rec) {
   if (!set) return false;
   const reading = rec.guideReading && Date.now() - new Date(rec.guideReading).getTime() < 10 * 60000;
   const failedRecently = gb && gb.errorAt && Date.now() - new Date(gb.errorAt).getTime() < 30 * 60000 && (!rec.guideAt || gb.errorAt > rec.guideAt);
-  return !reading && !failedRecently && (!gb || gb.v !== 2 || !gb.at || (rec.guideAt && gb.at < rec.guideAt));
+  return !reading && !failedRecently && (!gb || gb.v !== 2 || !gb.at || (rec.guideAt && gb.at < rec.guideAt) || (!gb.campaigns && !gb.r3));
 }
 // What the dashboard shows about it.
 export function guideStatus(rec) {
