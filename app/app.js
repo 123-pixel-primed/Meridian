@@ -1019,6 +1019,15 @@
       fetch('/.netlify/functions/brand?client=' + encodeURIComponent(cidParam()) + '&rewrite=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { D.brandLive = j; render(); toast('Writing your brand plan'); }).catch(function () {});
       return;
     }
+    if (x === 'savehub') {
+      var box = b.closest('details'), v = {}; box.querySelectorAll('input, textarea').forEach(function (i) { v[i.name] = i.value; });
+      b.disabled = true;
+      fetch('/.netlify/functions/discovery?client=' + encodeURIComponent(cidParam()), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ insights: v }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (r) { b.disabled = false; if (!r.ok) { toast(r.j.error || 'Not saved'); return; } D.discLive.insights = r.j.insights; render(); toast('Month saved'); })
+        .catch(function () { b.disabled = false; toast('Not saved. Please try again.'); });
+      return;
+    }
     if (x === 'copytext') { var t = b.getAttribute('data-text'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copied'); }).catch(function () { toast('Select the text and copy it'); }); return; }
     if (x === 'discretry' || x === 'discrewrite') {
       fetch('/.netlify/functions/discovery?client=' + encodeURIComponent(cidParam()) + (x === 'discretry' ? '&retry=1' : '&rewrite=1'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { D.discLive = j; render(); toast('Writing your profile copy'); }).catch(function () {});
@@ -1065,6 +1074,30 @@
     keywords: ['bathhouse Burleigh Heads', 'day spa Gold Coast', 'sauna and cold plunge'], missing: ['Opening hours'] } };
   var AI_STEPS = [['claimed', 'Claim your business profile'], ['verified', 'Verify that you own it'], ['admin', 'Add Pixel Primed as an admin, so we can keep it up to date']];
   function copyBtn(text) { return '<button class="btn ghost" data-x="copytext" data-text="' + esc(text) + '" style="padding:4px 12px;font-size:12px">Copy</button>'; }
+  // Business Hub insights, entered monthly by our team until there is a way to read them directly.
+  function insightsPanel(X) {
+    var I = X.insights || [], last = I[I.length - 1];
+    var mon = function (m) { var d = new Date(m + '-01T00:00:00'); return d.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' }); };
+    var body = '';
+    if (!I.length) body = '<p class="meta">How often you are mentioned, the clicks to your website and the topics people ask about appear here each month, once your profile is verified.</p>';
+    else {
+      var withM = I.filter(function (r) { return r.mentions != null; });
+      body = (withM.length > 1 ? line(withM.map(function (r) { return mon(r.month); }), withM.map(function (r) { return r.mentions; }), null, { min: 0 }) + '<p class="meta" style="margin:6px 0 16px">Mentions each month</p>' : '') +
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Month</th><th>Mentions</th><th>Website clicks</th><th>Topics people ask about</th></tr></thead><tbody>' +
+        I.slice().reverse().map(function (r) { return '<tr><td>' + mon(r.month) + '</td><td>' + (r.mentions != null ? r.mentions : '-') + '</td><td>' + (r.clicks != null ? r.clicks : '-') + '</td><td style="max-width:48ch">' + (r.topics || []).map(esc).join(', ') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        (last && last.topics && last.topics.length ? '<p class="meta" style="margin-top:10px">Your monthly AI visibility check covers these topics too.</p>' : '');
+    }
+    if (X.admin) {
+      var ym = ymd(new Date()).slice(0, 7);
+      body += '<details style="margin-top:16px"><summary class="meta" style="cursor:pointer">Enter a month (staff)</summary><div class="ins-form" style="margin-top:10px;display:grid;grid-template-columns:repeat(3,minmax(0,160px));gap:10px">' +
+        '<label class="meta">Month<input name="month" type="month" value="' + ym + '" style="display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border:1px solid var(--rule);border-radius:8px"></label>' +
+        '<label class="meta">Mentions<input name="mentions" type="number" min="0" style="display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border:1px solid var(--rule);border-radius:8px"></label>' +
+        '<label class="meta">Website clicks<input name="clicks" type="number" min="0" style="display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border:1px solid var(--rule);border-radius:8px"></label></div>' +
+        '<label class="meta" style="display:block;margin-top:10px">Discovery topics, one per line<textarea name="topics" rows="4" style="display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border:1px solid var(--rule);border-radius:8px"></textarea></label>' +
+        '<div class="actions" style="margin-top:10px"><button class="btn" data-x="savehub">Save month</button></div></details>';
+    }
+    return panel('Business Hub insights', last ? 'Last entered for ' + mon(last.month) : 'Mentions, website clicks and topics, each month', body);
+  }
   V.discovery = function () {
     var live = !!(cidParam() && D.client);
     if (live) lazy('discLive', '/.netlify/functions/discovery' + (has('content') ? '' : '?nocopy=1'), 'discovery');
@@ -1091,6 +1124,7 @@
       '<div class="grid g2">' + panel('Your AI assistant business profile', { none: 'Not claimed yet', claimed: 'Claimed, waiting on verification', verified: 'Verified', admin: 'Set up and managed' }[st], steps) +
         panel('Ready for AI assistants', 'How easily AI assistants can read and quote your website', ready) + '</div><div style="height:20px"></div>' +
       (live ? visibilityPanel() : panel('Found by AI assistants', 'When guests ask an AI assistant for a recommendation', '<div class="mini-stats" style="margin-bottom:18px">' + D.aiSearch.stats.map(function (x) { return '<div class="stat"><span class="n" style="font-size:26px">' + x.n + '</span><span class="l">' + esc(x.l) + '</span></div>'; }).join('') + '</div><div class="ask"><div class="ask-q">' + esc(D.aiSearch.question) + '</div><div class="ask-a">' + esc(D.aiSearch.answer) + '</div></div>')) +
+      (live && has('content') ? '<div style="height:20px"></div>' + insightsPanel(X) : '') +
       '<div style="height:20px"></div>' + (live && !has('content') ? panel('Your profile copy', 'On the Growth plan', '<p style="max-width:60ch;color:#4A4A48">On Growth, Meridian writes your AI assistant business profile from your details and keeps it up to date as they change, with the topics guests ask about each month built into your content.</p>') :
         panel('Your profile copy', 'Written from your business details for your AI assistant profile, so AI assistants describe you accurately', copy)) +
       (has('ads') || !live ? '<div style="height:20px"></div>' + panel('Your AI business agent', 'Scale', '<p class="meta" style="max-width:64ch">An agent that answers guest questions inside AI assistants, with ads that lead to it. These are only open to some online businesses in the United States so far. We set yours up as soon as it opens up for your business.</p>') : '');

@@ -4,7 +4,8 @@ import { getStore } from '@netlify/blobs';
 import { readSession, canSee, unauthorised } from '../lib/session.mjs';
 import { internalKey } from '../lib/internal.mjs';
 // What the questions are based on. When any of it changes in Business details, the questions are written again.
-const qsig = (A = {}, P = {}) => JSON.stringify([A.business_name, A.business_type, A.city, P.offers || A.services, P.audience]).slice(0, 4000);
+const qsig = (A = {}, P = {}, T = []) => JSON.stringify([A.business_name, A.business_type, A.city, P.offers || A.services, P.audience, T]).slice(0, 5000);
+const topicsOf = rec => { const r = (rec && rec.aiInsights) || []; return r.length ? r[r.length - 1].topics || [] : []; };
 
 export default async (req) => {
   const sess = readSession(req);
@@ -14,7 +15,7 @@ export default async (req) => {
   let V = (await store.get(cid, { type: 'json' })) || { runs: [] };
   const last = V.runs[0], running = V.status === 'running' && Date.now() - new Date(V.startedAt || 0).getTime() < 20 * 60000;
   const rec = await getStore({ name: 'clients', consistency: 'strong' }).get(cid, { type: 'json' });
-  const changed = !!(rec && V.runs.length && V.qsig !== qsig(rec.answers || {}, rec.profile || {}));
+  const changed = !!(rec && V.runs.length && V.qsig !== qsig(rec.answers || {}, rec.profile || {}, topicsOf(rec)));
   const due = !last || changed || Date.now() - new Date(last.at).getTime() > 30 * 86400000;
   if (!running && process.env.ANTHROPIC_API_KEY && ((due && V.status !== 'failed') || (url.searchParams.get('run') && sess.admin) || (V.status === 'failed' && url.searchParams.get('retry')))) {
     V.status = 'running'; V.startedAt = new Date().toISOString(); V.error = null;

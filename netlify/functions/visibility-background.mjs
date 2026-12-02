@@ -5,7 +5,8 @@
 import { getStore } from '@netlify/blobs';
 import { internalKey } from '../lib/internal.mjs';
 // What the questions are based on. When any of it changes in Business details, the questions are written again.
-const qsig = (A = {}, P = {}) => JSON.stringify([A.business_name, A.business_type, A.city, P.offers || A.services, P.audience]).slice(0, 4000);
+const qsig = (A = {}, P = {}, T = []) => JSON.stringify([A.business_name, A.business_type, A.city, P.offers || A.services, P.audience, T]).slice(0, 5000);
+const topicsOf = rec => { const r = (rec && rec.aiInsights) || []; return r.length ? r[r.length - 1].topics || [] : []; };
 
 const RULES = 'Plain English. Never use em dashes, italics or exclamation marks. Never put a comma before the word "and". No jargon.';
 async function claude(body) {
@@ -41,12 +42,12 @@ export default async (req) => {
     const domain = String(A.website || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
     if (!name || !city) throw new Error('Business name and city are needed first');
 
-    const sig = qsig(A, P);
+    const topics = topicsOf(rec), sig = qsig(A, P, topics);
     if (!V.questions || !V.questions.length || b.newQuestions || V.qsig !== sig) {
       V.qsig = sig;
       const j = await claude({ model: 'claude-sonnet-5-5', max_tokens: 1200, messages: [{ role: 'user', content:
         'A ' + (A.business_type || 'wellness business') + ' in ' + city + ', ' + country + '. What they offer: ' + JSON.stringify(P.offers || A.services || '').slice(0, 1500) + '. Who they want to reach: ' + JSON.stringify(P.audience || {}).slice(0, 800) +
-        '\nWrite 8 questions a potential guest or customer would type into an AI assistant when looking for somewhere like this, without naming the business. Fit them to what this business actually offers. For a venue, mix: best in the area, a specific treatment or experience nearby, an occasion such as a gift or a date, a need such as recovery or switching off, and one comparison question. For a service to other businesses, ask the way a business owner would look for that service. Include the city or suburb in each. Reply with a JSON array of strings only.' }] });
+        (topics.length ? '\nThe topics people ask about when this business appears in ChatGPT: ' + JSON.stringify(topics.slice(0, 15)) + '. Cover the most relevant of them.' : '') + '\nWrite 8 questions a potential guest or customer would type into an AI assistant when looking for somewhere like this, without naming the business. Fit them to what this business actually offers. For a venue, mix: best in the area, a specific treatment or experience nearby, an occasion such as a gift or a date, a need such as recovery or switching off, and one comparison question. For a service to other businesses, ask the way a business owner would look for that service. Include the city or suburb in each. Reply with a JSON array of strings only.' }] });
       V.questions = JSON.parse((textOf(j).match(/\[[\s\S]*\]/) || ['[]'])[0]).map(String).slice(0, 8);
       if (!V.questions.length) throw new Error('No questions were written');
     }

@@ -24,6 +24,16 @@ export default async (req) => {
   if (req.method === 'POST') {
     let b = {}; try { b = await req.json(); } catch (e) {}
     if (!sess.admin) return Response.json({ error: 'Our team updates this' }, { status: 403 });
+    // A month of Business Hub insights, entered by our team: mentions, website clicks and discovery topics.
+    if (b.insights) {
+      const i = b.insights, month = String(i.month || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(month)) return Response.json({ error: 'Choose the month' }, { status: 400 });
+      const row = { month, mentions: i.mentions === '' || i.mentions == null ? null : Math.max(0, parseInt(i.mentions, 10) || 0), clicks: i.clicks === '' || i.clicks == null ? null : Math.max(0, parseInt(i.clicks, 10) || 0),
+        topics: String(i.topics || '').split(/\n|,/).map(t => t.trim()).filter(Boolean).slice(0, 30).map(t => t.slice(0, 120)), at: new Date().toISOString() };
+      rec.aiInsights = (rec.aiInsights || []).filter(r => r.month !== month).concat(row).sort((a, c) => a.month.localeCompare(c.month)).slice(-24);
+      await clients.setJSON(cid, rec);
+      return Response.json({ ok: true, insights: rec.aiInsights });
+    }
     if (STATES.indexOf(b.status) < 0) return Response.json({ error: 'Unknown status' }, { status: 400 });
     rec.aiProfile = { status: b.status, at: new Date().toISOString() };
     await clients.setJSON(cid, rec);
@@ -38,6 +48,6 @@ export default async (req) => {
     await store.setJSON(cid, C);
     await fetch(url.origin + '/.netlify/functions/discovery-background', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: internalKey(), client: cid }) }).catch(() => {});
   }
-  return Response.json({ profile: profileState(rec), copy: (C && C.copy) || null, status: (C && C.status) || 'none', at: C && C.at, error: sess.admin && C && C.error || undefined, admin: !!sess.admin },
+  return Response.json({ profile: profileState(rec), insights: rec.aiInsights || [], copy: (C && C.copy) || null, status: (C && C.status) || 'none', at: C && C.at, error: sess.admin && C && C.error || undefined, admin: !!sess.admin },
     { headers: { 'Cache-Control': 'no-store' } });
 };
