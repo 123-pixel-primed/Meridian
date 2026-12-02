@@ -135,9 +135,9 @@
   /* ---------- plans ---------- */
   var TIER_NAMES = { core: 'Core', growth: 'Growth', scale: 'Scale' };
   var TIER_SCREENS = {
-    core: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns'],
-    growth: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'plan', 'guests', 'brand', 'content', 'website'],
-    scale: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'plan', 'guests', 'brand', 'content', 'website', 'partners', 'ads']
+    core: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'discovery'],
+    growth: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'discovery', 'plan', 'guests', 'brand', 'content', 'website'],
+    scale: ['overview', 'messages', 'insights', 'bookings', 'returning', 'reviews', 'audit', 'campaigns', 'discovery', 'plan', 'guests', 'brand', 'content', 'website', 'partners', 'ads']
   };
   var UPGRADE = {
     optimise: ['Growth', 'Your marketing, improved every month', ['New guest journeys suggested from your results', 'A/B tests on the messages you already send', 'Every change approved by you first']],
@@ -152,7 +152,7 @@
   function tier() { return D.tier || 'core'; }
   function has(screen) { return TIER_SCREENS[tier()].indexOf(screen) >= 0; }
   function upgradeView(r) {
-    var u = UPGRADE[r], title = { optimise: 'Optimise', brand: 'Brand', plan: 'Plan and goals', guests: 'New guests', content: 'Content', website: 'Website', partners: 'Partners', ads: 'Ads' }[r];
+    var u = UPGRADE[r], title = { optimise: 'Optimise', brand: 'Brand', discovery: 'AI Discovery', plan: 'Plan and goals', guests: 'New guests', content: 'Content', website: 'Website', partners: 'Partners', ads: 'Ads' }[r];
     return head(title, 'Available on the ' + u[0] + ' plan.') +
       '<section class="panel upgrade"><div class="up-mark" aria-hidden="true"></div><h2 class="up-title">' + esc(u[1]) + '</h2><ul class="up-list">' + u[2].map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       '<div class="actions"><a class="btn" href="' + (D.sample ? '../book-a-demo/' : 'mailto:contact@pixelprimed.com?subject=Upgrade%20to%20' + u[0]) + '" style="text-decoration:none">Talk to us about ' + u[0] + '</a></div></section>';
@@ -487,12 +487,13 @@
   }
   // The AI visibility check for a live client: the questions guests ask, and whether the business is recommended.
   function visibilityPanel() {
-    lazy('visLive', '/.netlify/functions/visibility', 'content');
+    var pg = (location.hash || '#overview').slice(1);
+    lazy('visLive', '/.netlify/functions/visibility', pg);
     var X = D.visLive, title = 'Found by AI assistants', sub = 'When guests ask an AI assistant for a recommendation';
     if (!X) return panel(title, sub, '<p class="meta">Loading.</p>');
     var L = X.latest;
     if (!L) {
-      if (X.status === 'running') { setTimeout(function () { if (location.hash === '#content') { LAZY.visLive = false; lazy('visLive', '/.netlify/functions/visibility', 'content', true); } }, 60000); return panel(title, 'Being checked now', '<p class="meta">Meridian is asking an AI assistant the questions your guests would ask, from ' + esc((D.answers || {}).city || 'your area') + '. Results appear here in a few minutes.</p>'); }
+      if (X.status === 'running') { setTimeout(function () { if (location.hash === '#' + pg) { LAZY.visLive = false; lazy('visLive', '/.netlify/functions/visibility', pg, true); } }, 60000); return panel(title, 'Being checked now', '<p class="meta">Meridian is asking an AI assistant the questions your guests would ask, from ' + esc((D.answers || {}).city || 'your area') + '. Results appear here in a few minutes.</p>'); }
       return panel(title, sub, '<p class="meta">The check could not finish just now.' + (X.error ? ' Reason: ' + esc(X.error) : '') + '</p><div class="actions" style="margin-top:10px"><button class="btn" data-x="visretry">Try again</button></div>');
     }
     var prev = X.history[1], trend = prev ? (L.named - prev.named > 0 ? 'Up from ' + prev.named + ' last time' : L.named < prev.named ? 'Down from ' + prev.named + ' last time' : 'Same as last time') : 'First check';
@@ -511,7 +512,7 @@
   V.content = function () {
     var a = D.aiSearch, liveVis = !!(cidParam() && D.client);
     return head('Content', 'Written for you every week. Nothing is published until you approve it.') + connectBlock() + socialCalendarBlock() + brandBlock() + socialBlock() +
-      (liveVis ? visibilityPanel() + '<div style="height:20px"></div><div class="grid g-hero">' : '<div class="grid g-hero">' +
+      (liveVis ? panel('Found by AI assistants', 'Now on its own page', '<p class="meta">Your monthly AI visibility check, ChatGPT profile and profile copy are on <a href="#discovery">AI Discovery</a>.</p>') + '<div style="height:20px"></div><div class="grid g-hero">' : '<div class="grid g-hero">' +
         panel('Found by AI assistants', 'When guests ask an AI assistant for a recommendation', '<div class="mini-stats" style="margin-bottom:18px">' + a.stats.map(function (x) { return '<div class="stat"><span class="n" style="font-size:26px">' + x.n + '</span><span class="l">' + esc(x.l) + '</span></div>'; }).join('') + '</div>' +
           '<div class="ask"><div class="ask-q">' + esc(a.question) + '</div><div class="ask-a">' + esc(a.answer) + '</div></div>')) +
         panel('Coming next month', D.nextMonth.length + ' articles planned', '<ul class="list">' + D.nextMonth.map(function (x) { return '<li><span class="dot off"></span><div class="grow">' + esc(x.t) + '</div><span class="meta">' + esc(x.d) + '</span></li>'; }).join('') + '</ul>') +
@@ -1018,6 +1019,11 @@
       fetch('/.netlify/functions/brand?client=' + encodeURIComponent(cidParam()) + '&rewrite=1', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { D.brandLive = j; render(); toast('Writing your brand plan'); }).catch(function () {});
       return;
     }
+    if (x === 'copytext') { var t = b.getAttribute('data-text'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copied'); }).catch(function () { toast('Select the text and copy it'); }); return; }
+    if (x === 'discretry' || x === 'discrewrite') {
+      fetch('/.netlify/functions/discovery?client=' + encodeURIComponent(cidParam()) + (x === 'discretry' ? '&retry=1' : '&rewrite=1'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { D.discLive = j; render(); toast('Writing your profile copy'); }).catch(function () {});
+      return;
+    }
     if (x === 'visretry' || x === 'visrun') {
       fetch('/.netlify/functions/visibility?client=' + encodeURIComponent(cidParam()) + (x === 'visrun' ? '&run=1' : '&retry=1'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { D.visLive = j; if (j.status === 'running' && !j.latest) render(); toast('Checking now. Results appear in a few minutes.'); }).catch(function () {});
       return;
@@ -1050,8 +1056,46 @@
     }
   });
 
+  /* AI Discovery: how AI assistants find and describe the business */
+  var SAMPLE_DISC = { profile: { status: 'verified' }, status: 'ready', copy: {
+    short: 'A bathhouse and day spa in Burleigh Heads for unhurried bathing, massage and recovery.',
+    long: 'A bathhouse and day spa on the Gold Coast offering a bathing circuit with hot and cold pools, sauna and steam, plus massage and recovery treatments. It suits people looking to switch off, couples planning time together and anyone recovering after training. Sessions are booked online.',
+    services: [{ name: 'Bathing circuit', description: 'Hot and cold pools, sauna and steam in a two-hour session' }, { name: 'Massage', description: 'Relaxation and deep tissue massage' }],
+    faqs: [{ q: 'Where can I find a bathhouse in Burleigh Heads?', a: 'There is a bathhouse and day spa in Burleigh Heads with hot and cold pools, sauna and steam. Sessions run for two hours and are booked online, and massage can be added before or after bathing.' }],
+    keywords: ['bathhouse Burleigh Heads', 'day spa Gold Coast', 'sauna and cold plunge'], missing: ['Opening hours'] } };
+  var AI_STEPS = [['claimed', 'Claim the business in ChatGPT'], ['verified', 'Verify that you own it'], ['admin', 'Add Pixel Primed as an admin, so we can keep it up to date']];
+  function copyBtn(text) { return '<button class="btn ghost" data-x="copytext" data-text="' + esc(text) + '" style="padding:4px 12px;font-size:12px">Copy</button>'; }
+  V.discovery = function () {
+    var live = !!(cidParam() && D.client);
+    if (live) lazy('discLive', '/.netlify/functions/discovery', 'discovery');
+    var X = live ? D.discLive : SAMPLE_DISC;
+    var out = head('AI Discovery', 'How ChatGPT and other AI assistants find, describe and recommend you.');
+    if (!X) return out + panel('Loading', '', '<p class="meta">One moment.</p>');
+    var st = (X.profile || {}).status || 'none', rank = { none: 0, claimed: 1, verified: 2, admin: 3 }[st];
+    var steps = '<ul class="list">' + AI_STEPS.map(function (s, i) { var done = rank > i; return '<li><span class="dot' + (done ? '' : ' gold') + '"></span><div class="grow">' + esc(s[1]) + '</div><span class="tag ' + (done ? 'on' : '') + '">' + (done ? 'Done' : 'To do') + '</span></li>'; }).join('') + '</ul>' +
+      '<p class="meta" style="margin-top:12px">' + (rank >= 3 ? 'Your profile is set up. We keep it in line with your business details.' : 'Our team takes care of these steps with you. Some features, such as a business agent that answers questions inside ChatGPT, are only open to some online businesses in the United States so far. We add them for you as they open up.') + '</p>';
+    var w = D.website, ready = w && (w.live || !live) && w.parts ? '<div style="max-width:560px">' + bars(w.parts, null, false, 100) + '</div><p class="meta" style="margin-top:10px">From your website check. <a href="#website">See the fixes</a></p>' : '<p class="meta">Fills in after your first website check, which runs with your Growth Blueprint.</p>';
+    var C = X.copy, copy;
+    if (X.status === 'writing' && !C) {
+      setTimeout(function () { if (location.hash === '#discovery') { LAZY.discLive = false; lazy('discLive', '/.netlify/functions/discovery', 'discovery', true); } }, 30000);
+      copy = '<p class="meta">Meridian is writing your profile from your business details. It appears here in a minute or two.</p>';
+    } else if (!C) copy = '<p class="meta">Your profile copy could not be written just now.' + (X.error ? ' Reason: ' + esc(X.error) : '') + '</p><div class="actions" style="margin-top:10px"><button class="btn" data-x="discretry">Try again</button></div>';
+    else copy = '<h3 class="mini-h">Short description</h3><p>' + esc(C.short) + '</p>' + copyBtn(C.short) +
+      '<h3 class="mini-h" style="margin-top:18px">Full description</h3><p style="max-width:70ch">' + esc(C.long) + '</p>' + copyBtn(C.long) +
+      ((C.services || []).length ? '<h3 class="mini-h" style="margin-top:18px">Services</h3><ul class="list">' + C.services.map(function (x) { return '<li><div class="grow"><div><strong>' + esc(x.name) + '</strong></div><div class="meta">' + esc(x.description) + '</div></div></li>'; }).join('') + '</ul>' + copyBtn(C.services.map(function (x) { return x.name + ': ' + x.description; }).join('\n')) : '') +
+      ((C.faqs || []).length ? '<h3 class="mini-h" style="margin-top:18px">Questions guests ask</h3><ul class="list">' + C.faqs.map(function (f) { return '<li><div class="grow"><div><strong>' + esc(f.q) + '</strong></div><div class="meta">' + esc(f.a) + '</div></div></li>'; }).join('') + '</ul>' + copyBtn(C.faqs.map(function (f) { return f.q + '\n' + f.a; }).join('\n\n')) : '') +
+      ((C.keywords || []).length ? '<h3 class="mini-h" style="margin-top:18px">How guests describe what you offer</h3><p class="meta">' + C.keywords.map(esc).join(', ') + '</p>' : '') +
+      ((C.missing || []).length ? '<p class="meta" style="margin-top:14px">Your profile would be stronger with: ' + C.missing.map(esc).join(', ') + '. Add them in <a href="/onboard/?edit=1">Business details</a>.</p>' : '') +
+      (live ? '<p class="meta" style="margin-top:14px">' + (X.status === 'writing' ? 'Rewriting with your latest details.' : 'Written ' + (X.at ? new Date(X.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' }) : '') + '. It is rewritten when your business details change. <a href="#" data-x="discrewrite">Write it again</a>') + '</p>' : '');
+    return out +
+      '<div class="grid g2">' + panel('Your ChatGPT business profile', { none: 'Not claimed yet', claimed: 'Claimed, waiting on verification', verified: 'Verified', admin: 'Set up and managed' }[st], steps) +
+        panel('Ready for AI assistants', 'How easily AI assistants can read and quote your website', ready) + '</div><div style="height:20px"></div>' +
+      (live ? visibilityPanel() : panel('Found by AI assistants', 'When guests ask an AI assistant for a recommendation', '<div class="mini-stats" style="margin-bottom:18px">' + D.aiSearch.stats.map(function (x) { return '<div class="stat"><span class="n" style="font-size:26px">' + x.n + '</span><span class="l">' + esc(x.l) + '</span></div>'; }).join('') + '</div><div class="ask"><div class="ask-q">' + esc(D.aiSearch.question) + '</div><div class="ask-a">' + esc(D.aiSearch.answer) + '</div></div>')) +
+      '<div style="height:20px"></div>' + panel('Your profile copy', 'Written from your business details for your ChatGPT profile, so AI assistants describe you accurately', copy);
+  };
+
   /* ---------- routing ---------- */
-  var routes = ['overview', 'messages', 'insights', 'audit', 'campaigns', 'brand', 'plan', 'bookings', 'guests', 'returning', 'reviews', 'content', 'ads', 'website', 'partners'];
+  var routes = ['overview', 'messages', 'insights', 'audit', 'campaigns', 'brand', 'discovery', 'plan', 'bookings', 'guests', 'returning', 'reviews', 'content', 'ads', 'website', 'partners'];
   var EMPTY = { overview: 'Overview', messages: 'Messages', bookings: 'Bookings', returning: 'Returning guests', reviews: 'Reviews', guests: 'New guests', partners: 'Partners', ads: 'Ads' };
   function emptyView(r) {
     return head(EMPTY[r] || 'Your dashboard', 'Your own figures appear here as soon as your account is connected.') +

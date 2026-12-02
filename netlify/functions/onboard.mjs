@@ -118,7 +118,7 @@ export default async (req) => {
     const recs = (await Promise.all(blobs.map(b => clients.get(b.key, { type: 'json' })))).filter(Boolean);
     recs.sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
     return Response.json({ clients: recs.map(r => ({
-      id: r.id, createdAt: r.createdAt, files: r.files || [], taskIssue: r.taskIssue || null, locationId: r.locationId || null, connect: r.connect || null,
+      id: r.id, createdAt: r.createdAt, files: r.files || [], taskIssue: r.taskIssue || null, locationId: r.locationId || null, connect: r.connect || null, aiProfile: r.aiProfile || null,
       answers: r.answers, missing: missing(r.answers || {}), labels: KEY_FIELDS
     })) }, { headers: { 'Cache-Control': 'no-store' } });
   }

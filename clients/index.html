@@ -62,8 +62,29 @@
       '<input class="pit" placeholder="Sub-account token (only if needed)" autocomplete="off"><button class="link">Save</button>' +
       '<div style="margin-top:12px"><b>Social connect invite</b><br><span class="m">Create it in their Social Planner (Socials, then Send social connect invite) and paste it here. It appears in their dashboard.</span><br>' +
       '<input class="inv" placeholder="Invite link" value="' + esc((c.connect && c.connect.link) || '') + '" style="min-width:320px"><input class="invpw" placeholder="Password" value="' + esc((c.connect && c.connect.password) || '') + '" autocomplete="off"><button class="saveinv">Save invite</button></div>' +
+      aiBox(c) +
       (LOC_ERR ? '<div class="m" style="margin-top:8px">Agency connection: ' + esc(LOC_ERR) + '</div>' : '') + '<span class="res m" style="margin-left:8px"></span></div>';
   }
+  // ChatGPT business profile: a setup task per client until the profile is claimed, verified and Pixel Primed is an admin.
+  var AI_STATES = { none: 'Not claimed yet', claimed: 'Claimed, waiting on verification', verified: 'Verified', admin: 'Verified, Pixel Primed added as an admin' };
+  function aiBox(c) {
+    var st = (c.aiProfile && c.aiProfile.status) || ((c.answers || {}).chatgpt_profile === 'Claimed' ? 'claimed' : 'none');
+    var next = { none: 'Claim the business in ChatGPT\u2019s Business Hub with the client\u2019s business email, then mark it claimed.', claimed: 'Finish verification in Business Hub, then mark it verified.', verified: 'Ask the client to add Pixel Primed as an admin on the profile, then mark it done.', admin: 'Paste the profile copy from their AI Discovery page into Business Hub and keep it up to date.' }[st];
+    return '<div style="margin-top:12px"><b>ChatGPT business profile</b> <span class="m">' + esc(AI_STATES[st]) + '</span><br><span class="m">' + esc(next) + '</span><br>' +
+      ['none', 'claimed', 'verified', 'admin'].map(function (k) { return '<button class="aist" data-st="' + k + '"' + (k === st ? ' disabled' : '') + '>' + esc({ none: 'Not claimed', claimed: 'Claimed', verified: 'Verified', admin: 'Admin added' }[k]) + '</button>'; }).join(' ') + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.classList.contains('aist')) return;
+    var box = e.target.closest('.acct'), res = box.querySelector('.res');
+    res.textContent = 'Saving';
+    fetch('/.netlify/functions/discovery?client=' + encodeURIComponent(box.dataset.id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: e.target.dataset.st }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { res.textContent = j.error || 'Not saved'; return; }
+        res.textContent = 'Profile status saved';
+        box.querySelectorAll('.aist').forEach(function (b) { b.disabled = b.dataset.st === e.target.dataset.st; });
+        var lab = box.querySelector('.aist').parentNode.querySelector('.m'); if (lab) lab.textContent = AI_STATES[e.target.dataset.st];
+      }).catch(function () { res.textContent = 'Not saved'; });
+  });
   document.addEventListener('click', function (e) {
     if (!e.target.classList.contains('saveinv')) return;
     var box = e.target.closest('.acct'), res = box.querySelector('.res');
