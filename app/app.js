@@ -512,7 +512,7 @@
   V.content = function () {
     var a = D.aiSearch, liveVis = !!(cidParam() && D.client);
     return head('Content', 'Written for you every week. Nothing is published until you approve it.') + connectBlock() + socialCalendarBlock() + brandBlock() + socialBlock() +
-      (liveVis ? panel('Found by AI assistants', 'Now on its own page', '<p class="meta">Your monthly AI visibility check, ChatGPT profile and profile copy are on <a href="#discovery">AI Discovery</a>.</p>') + '<div style="height:20px"></div><div class="grid g-hero">' : '<div class="grid g-hero">' +
+      (liveVis ? panel('Found by AI assistants', 'Now on its own page', '<p class="meta">Your monthly AI visibility check, AI assistant profile and profile copy are on <a href="#discovery">AI Discovery</a>.</p>') + '<div style="height:20px"></div><div class="grid g-hero">' : '<div class="grid g-hero">' +
         panel('Found by AI assistants', 'When guests ask an AI assistant for a recommendation', '<div class="mini-stats" style="margin-bottom:18px">' + a.stats.map(function (x) { return '<div class="stat"><span class="n" style="font-size:26px">' + x.n + '</span><span class="l">' + esc(x.l) + '</span></div>'; }).join('') + '</div>' +
           '<div class="ask"><div class="ask-q">' + esc(a.question) + '</div><div class="ask-a">' + esc(a.answer) + '</div></div>')) +
         panel('Coming next month', D.nextMonth.length + ' articles planned', '<ul class="list">' + D.nextMonth.map(function (x) { return '<li><span class="dot off"></span><div class="grow">' + esc(x.t) + '</div><span class="meta">' + esc(x.d) + '</span></li>'; }).join('') + '</ul>') +
@@ -1063,17 +1063,17 @@
     services: [{ name: 'Bathing circuit', description: 'Hot and cold pools, sauna and steam in a two-hour session' }, { name: 'Massage', description: 'Relaxation and deep tissue massage' }],
     faqs: [{ q: 'Where can I find a bathhouse in Burleigh Heads?', a: 'There is a bathhouse and day spa in Burleigh Heads with hot and cold pools, sauna and steam. Sessions run for two hours and are booked online, and massage can be added before or after bathing.' }],
     keywords: ['bathhouse Burleigh Heads', 'day spa Gold Coast', 'sauna and cold plunge'], missing: ['Opening hours'] } };
-  var AI_STEPS = [['claimed', 'Claim the business in ChatGPT'], ['verified', 'Verify that you own it'], ['admin', 'Add Pixel Primed as an admin, so we can keep it up to date']];
+  var AI_STEPS = [['claimed', 'Claim your business profile'], ['verified', 'Verify that you own it'], ['admin', 'Add Pixel Primed as an admin, so we can keep it up to date']];
   function copyBtn(text) { return '<button class="btn ghost" data-x="copytext" data-text="' + esc(text) + '" style="padding:4px 12px;font-size:12px">Copy</button>'; }
   V.discovery = function () {
     var live = !!(cidParam() && D.client);
     if (live) lazy('discLive', '/.netlify/functions/discovery' + (has('content') ? '' : '?nocopy=1'), 'discovery');
     var X = live ? D.discLive : SAMPLE_DISC;
-    var out = head('AI Discovery', 'How ChatGPT and other AI assistants find, describe and recommend you.');
+    var out = head('AI Discovery', 'How AI assistants find, describe and recommend you.');
     if (!X) return out + panel('Loading', '', '<p class="meta">One moment.</p>');
     var st = (X.profile || {}).status || 'none', rank = { none: 0, claimed: 1, verified: 2, admin: 3 }[st];
     var steps = '<ul class="list">' + AI_STEPS.map(function (s, i) { var done = rank > i; return '<li><span class="dot' + (done ? '' : ' gold') + '"></span><div class="grow">' + esc(s[1]) + '</div><span class="tag ' + (done ? 'on' : '') + '">' + (done ? 'Done' : 'To do') + '</span></li>'; }).join('') + '</ul>' +
-      '<p class="meta" style="margin-top:12px">' + (rank >= 3 ? 'Your profile is set up. We keep it in line with your business details.' : 'Our team takes care of these steps with you. Some features, such as a business agent that answers questions inside ChatGPT, are only open to some online businesses in the United States so far. We add them for you as they open up.') + '</p>';
+      '<p class="meta" style="margin-top:12px">' + (rank >= 3 ? 'Your profile is set up. We keep it in line with your business details.' : 'Our team takes care of these steps with you. Some features, such as a business agent that answers questions inside AI assistants, are only open to some online businesses in the United States so far. We add them for you as they open up.') + '</p>';
     var w = D.website, ready = w && (w.live || !live) && w.parts ? '<div style="max-width:560px">' + bars(w.parts, null, false, 100) + '</div><p class="meta" style="margin-top:10px">From your website check. <a href="#website">See the fixes</a></p>' : '<p class="meta">Fills in after your first website check, which runs with your Growth Blueprint.</p>';
     var C = X.copy, copy;
     if (X.status === 'writing' && !C) {
@@ -1088,12 +1088,12 @@
       ((C.missing || []).length ? '<p class="meta" style="margin-top:14px">Your profile would be stronger with: ' + C.missing.map(esc).join(', ') + '. Add them in <a href="/onboard/?edit=1">Business details</a>.</p>' : '') +
       (live ? '<p class="meta" style="margin-top:14px">' + (X.status === 'writing' ? 'Rewriting with your latest details.' : 'Written ' + (X.at ? new Date(X.at).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' }) : '') + '. It is rewritten when your business details change. <a href="#" data-x="discrewrite">Write it again</a>') + '</p>' : '');
     return out +
-      '<div class="grid g2">' + panel('Your ChatGPT business profile', { none: 'Not claimed yet', claimed: 'Claimed, waiting on verification', verified: 'Verified', admin: 'Set up and managed' }[st], steps) +
+      '<div class="grid g2">' + panel('Your AI assistant business profile', { none: 'Not claimed yet', claimed: 'Claimed, waiting on verification', verified: 'Verified', admin: 'Set up and managed' }[st], steps) +
         panel('Ready for AI assistants', 'How easily AI assistants can read and quote your website', ready) + '</div><div style="height:20px"></div>' +
       (live ? visibilityPanel() : panel('Found by AI assistants', 'When guests ask an AI assistant for a recommendation', '<div class="mini-stats" style="margin-bottom:18px">' + D.aiSearch.stats.map(function (x) { return '<div class="stat"><span class="n" style="font-size:26px">' + x.n + '</span><span class="l">' + esc(x.l) + '</span></div>'; }).join('') + '</div><div class="ask"><div class="ask-q">' + esc(D.aiSearch.question) + '</div><div class="ask-a">' + esc(D.aiSearch.answer) + '</div></div>')) +
-      '<div style="height:20px"></div>' + (live && !has('content') ? panel('Your profile copy', 'On the Growth plan', '<p style="max-width:60ch;color:#4A4A48">On Growth, Meridian writes your ChatGPT business profile from your details and keeps it up to date as they change, with the topics guests ask about each month built into your content.</p>') :
-        panel('Your profile copy', 'Written from your business details for your ChatGPT profile, so AI assistants describe you accurately', copy)) +
-      (has('ads') || !live ? '<div style="height:20px"></div>' + panel('Your AI business agent', 'Scale', '<p class="meta" style="max-width:64ch">An agent that answers guest questions inside ChatGPT, with ads that lead to it. These are only open to some online businesses in the United States so far. We set yours up as soon as it opens up for your business.</p>') : '');
+      '<div style="height:20px"></div>' + (live && !has('content') ? panel('Your profile copy', 'On the Growth plan', '<p style="max-width:60ch;color:#4A4A48">On Growth, Meridian writes your AI assistant business profile from your details and keeps it up to date as they change, with the topics guests ask about each month built into your content.</p>') :
+        panel('Your profile copy', 'Written from your business details for your AI assistant profile, so AI assistants describe you accurately', copy)) +
+      (has('ads') || !live ? '<div style="height:20px"></div>' + panel('Your AI business agent', 'Scale', '<p class="meta" style="max-width:64ch">An agent that answers guest questions inside AI assistants, with ads that lead to it. These are only open to some online businesses in the United States so far. We set yours up as soon as it opens up for your business.</p>') : '');
   };
 
   /* ---------- routing ---------- */
