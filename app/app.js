@@ -1067,7 +1067,7 @@
   function copyBtn(text) { return '<button class="btn ghost" data-x="copytext" data-text="' + esc(text) + '" style="padding:4px 12px;font-size:12px">Copy</button>'; }
   V.discovery = function () {
     var live = !!(cidParam() && D.client);
-    if (live) lazy('discLive', '/.netlify/functions/discovery', 'discovery');
+    if (live) lazy('discLive', '/.netlify/functions/discovery' + (has('content') ? '' : '?nocopy=1'), 'discovery');
     var X = live ? D.discLive : SAMPLE_DISC;
     var out = head('AI Discovery', 'How ChatGPT and other AI assistants find, describe and recommend you.');
     if (!X) return out + panel('Loading', '', '<p class="meta">One moment.</p>');
@@ -1091,7 +1091,9 @@
       '<div class="grid g2">' + panel('Your ChatGPT business profile', { none: 'Not claimed yet', claimed: 'Claimed, waiting on verification', verified: 'Verified', admin: 'Set up and managed' }[st], steps) +
         panel('Ready for AI assistants', 'How easily AI assistants can read and quote your website', ready) + '</div><div style="height:20px"></div>' +
       (live ? visibilityPanel() : panel('Found by AI assistants', 'When guests ask an AI assistant for a recommendation', '<div class="mini-stats" style="margin-bottom:18px">' + D.aiSearch.stats.map(function (x) { return '<div class="stat"><span class="n" style="font-size:26px">' + x.n + '</span><span class="l">' + esc(x.l) + '</span></div>'; }).join('') + '</div><div class="ask"><div class="ask-q">' + esc(D.aiSearch.question) + '</div><div class="ask-a">' + esc(D.aiSearch.answer) + '</div></div>')) +
-      '<div style="height:20px"></div>' + panel('Your profile copy', 'Written from your business details for your ChatGPT profile, so AI assistants describe you accurately', copy);
+      '<div style="height:20px"></div>' + (live && !has('content') ? panel('Your profile copy', 'On the Growth plan', '<p style="max-width:60ch;color:#4A4A48">On Growth, Meridian writes your ChatGPT business profile from your details and keeps it up to date as they change, with the topics guests ask about each month built into your content.</p>') :
+        panel('Your profile copy', 'Written from your business details for your ChatGPT profile, so AI assistants describe you accurately', copy)) +
+      (has('ads') || !live ? '<div style="height:20px"></div>' + panel('Your AI business agent', 'Scale', '<p class="meta" style="max-width:64ch">An agent that answers guest questions inside ChatGPT, with ads that lead to it. These are only open to some online businesses in the United States so far. We set yours up as soon as it opens up for your business.</p>') : '');
   };
 
   /* ---------- routing ---------- */

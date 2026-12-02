@@ -33,7 +33,7 @@ export default async (req) => {
   let C = await store.get(cid, { type: 'json' });
   const stale = C && C.copy && rec.updatedAt && rec.updatedAt > C.at;
   const running = C && C.status === 'writing' && Date.now() - new Date(C.startedAt || 0).getTime() < 10 * 60000;
-  if (process.env.ANTHROPIC_API_KEY && !running && (!C || stale || (url.searchParams.get('rewrite')) || (C.status === 'failed' && url.searchParams.get('retry')))) {
+  if (process.env.ANTHROPIC_API_KEY && !running && !url.searchParams.get('nocopy') && (!C || stale || (url.searchParams.get('rewrite')) || (C.status === 'failed' && url.searchParams.get('retry')))) {
     C = Object.assign({}, C || {}, { status: 'writing', startedAt: new Date().toISOString() });
     await store.setJSON(cid, C);
     await fetch(url.origin + '/.netlify/functions/discovery-background', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: internalKey(), client: cid }) }).catch(() => {});
